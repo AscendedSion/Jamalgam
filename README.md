@@ -1,5 +1,5 @@
 <div align="center">
-  
+    ## <img src=".github/assets/amalgam_combo.png" alt="Jamalgambynicen" height="100">
   Jamalgam,
   a fork of the project "Amalgam"
   ##
