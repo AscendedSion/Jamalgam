@@ -1,7 +1,13 @@
 #include "MovementSimulation.h"
 
 #include "../../EnginePrediction/EnginePrediction.h"
+#include "StrafeMath.h"
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
 #include <numeric>
+#include <vector>
 
 // default cl_forwardspeed/cl_sidespeed value, used to represent the movement inputs of players whose real inputs aren't networked
 static constexpr float MOVE_INPUT_SPEED = 450.f;
@@ -17,6 +23,10 @@ static constexpr float STRAFE_MAX_YAW = 15.f;
 static constexpr int STRAFE_UNKNOWN_PERIOD_TICKS = 8;
 // maximum number of stored records inspected when measuring the current strafe phase
 static constexpr int STRAFE_PHASE_RECORDS = 66;
+// turn rate below which a movement sample carries no direction when a strafe is split into phases, degrees per tick (UNCALIBRATED)
+static constexpr float STRAFE_SIGN_DEADBAND = 0.18f;
+// number of consecutive ground samples that are compared against the deceleration friction alone causes (UNCALIBRATED)
+static constexpr int COAST_PAIRS = 3;
 
 void CMovementSimulation::Store(MoveStorage& tMoveStorage)
 {
@@ -202,7 +212,105 @@ void CMovementSimulation::StorePlayer(CTFPlayer* pPlayer, CMoveData& tMoveData, 
 	HandleMovement(pPlayer, pLastRecord, tCurRecord, vRecords);
 }
 
+// 2D speed of a record as a fraction of the class max speed, used to weigh how reliable its heading is
+static inline float GetSpeedFraction(MoveData& tRecord, float flMaxSpeed)
+{
+	return flMaxSpeed > 0.f ? tRecord.m_vVelocity.Length2D() / flMaxSpeed : 1.f;
+}
 
+// the player slides to a stop on the ground (friction is the only thing slowing them), so they aren't holding a movement input
+static bool DetectCoasting(const std::deque<MoveData>& vRecords, float flMaxSpeed)
+{
+	// without the real server values the expected friction loss is unknown, so the check stays off instead of guessing them
+	static auto sv_friction = H::ConVars.FindVar("sv_friction");
+	static auto sv_stopspeed = H::ConVars.FindVar("sv_stopspeed");
+	if (!sv_friction || !sv_stopspeed || flMaxSpeed <= 0.f)
+		return false;
+
+	std::vector<StrafeMath::SpeedSample> vSamples;
+	for (size_t i = 0; i < vRecords.size() && vSamples.size() <= size_t(COAST_PAIRS); i++)
+	{
+		const auto& tRecord = vRecords[i];
+		if (tRecord.m_iMode != MoveEnum::Ground)
+			return false;
+
+		int iTicks = 0;
+		if (i)
+		{
+			const auto& tNewer = vRecords[i - 1];
+			if (tNewer.m_flSimTime <= tRecord.m_flSimTime)
+				return false; // duplicate records mean the player went dormant
+			iTicks = std::max(TIME_TO_TICKS(tNewer.m_flSimTime - tRecord.m_flSimTime), 1);
+		}
+		vSamples.push_back({ tRecord.m_vVelocity.Length2D(), iTicks });
+	}
+	return StrafeMath::IsCoasting(vSamples, sv_friction->GetFloat(), sv_stopspeed->GetFloat(), TICK_INTERVAL, flMaxSpeed, COAST_PAIRS);
+}
+
+// the player has been chaining jumps, landing for only a tick or two between long airborne stretches
+static bool DetectBunnyHop(const std::deque<MoveData>& vRecords)
+{
+	std::vector<StrafeMath::ModeSample> vSamples;
+	vSamples.reserve(vRecords.size());
+	for (size_t i = 0; i < vRecords.size(); i++)
+	{
+		const auto& tRecord = vRecords[i];
+		int iTicks = 0;
+		if (i)
+		{
+			const auto& tNewer = vRecords[i - 1];
+			if (tNewer.m_flSimTime <= tRecord.m_flSimTime)
+				break; // duplicate records mean the player went dormant
+			iTicks = std::max(TIME_TO_TICKS(tNewer.m_flSimTime - tRecord.m_flSimTime), 1);
+		}
+
+		StrafeMath::MoveState eState = StrafeMath::MoveState::Other;
+		if (tRecord.m_iMode == MoveEnum::Ground)
+			eState = StrafeMath::MoveState::Ground;
+		else if (tRecord.m_iMode == MoveEnum::Air)
+			eState = StrafeMath::MoveState::Air;
+		vSamples.push_back({ eState, iTicks });
+	}
+	return StrafeMath::IsBunnyHopping(vSamples);
+}
+
+// translates the measured strafe into the inputs and the starting view of the simulation, only meaningful while airborne
+static void ApplyStrafeInputs(MoveStorage& tMoveStorage, const std::deque<MoveData>& vRecords)
+{
+	tMoveStorage.m_iInputSign = 0;
+	if (tMoveStorage.m_bDirectMove)
+		return;
+
+	const bool bPredictStrafe = tMoveStorage.m_flAverageYaw || tMoveStorage.m_flStrafeYaw;
+	if (!bPredictStrafe)
+	{
+		tMoveStorage.m_MoveData.m_flForwardMove = tMoveStorage.m_MoveData.m_flSideMove = 0.f;
+		return;
+	}
+	if (vRecords.empty())
+		return;
+
+	const auto& tRecord = vRecords.front();
+	Vec3 vDirection = tRecord.m_vVelocity;
+	if (vDirection.IsZero())
+		return;
+
+	const float flYaw = tMoveStorage.m_flAverageYaw ? tMoveStorage.m_flAverageYaw : tMoveStorage.m_flStrafeYaw;
+	if (tRecord.m_bInputDirection)
+	{	// fix inputs for turning
+		int iSign = sign(flYaw);
+		float flForward = tMoveStorage.m_MoveData.m_flForwardMove, flSide = tMoveStorage.m_MoveData.m_flSideMove;
+		tMoveStorage.m_MoveData.m_flForwardMove = -flSide * iSign, tMoveStorage.m_MoveData.m_flSideMove = flForward * iSign;
+		tMoveStorage.m_iInputSign = iSign; // keep the input direction stable through predicted direction changes
+	}
+	else if (tMoveStorage.m_pPlayer->entindex() != I::EngineClient->GetLocalPlayer() && !tMoveStorage.m_pPlayer->InCond(TF_COND_SHIELD_CHARGE)
+		&& !(!tMoveStorage.m_flAverageYaw && tMoveStorage.m_iStrafeHalfPeriod > 0 && tMoveStorage.m_iStrafeRemaining <= 0)) // a phase that reverses on the very first tick has no lag in its current direction
+	{	// the simulated view starts on the velocity heading, a strafing player's view is behind it. Without this the first
+		// ticks over-turn and the whole predicted path stays rotated by that angle
+		const float flLag = StrafeMath::GetAirStrafeStartLag(tMoveStorage.m_MoveData.m_vecVelocity.Length2D(), flYaw);
+		tMoveStorage.m_MoveData.m_vecViewAngles.y -= sign(flYaw) * flLag;
+	}
+}
 
 bool CMovementSimulation::Initialize(CBaseEntity* pEntity, MoveStorage& tMoveStorage, bool bHitchance, bool bStrafe, bool bPredict)
 {
@@ -214,6 +322,7 @@ bool CMovementSimulation::Initialize(CBaseEntity* pEntity, MoveStorage& tMoveSto
 
 	auto pPlayer = pEntity->As<CTFPlayer>();
 	tMoveStorage.m_pPlayer = pPlayer;
+	const bool bLocal = pPlayer->entindex() == I::EngineClient->GetLocalPlayer();
 
 	// store vars
 	m_bOldInPrediction = I::Prediction->m_bInPrediction;
@@ -230,8 +339,28 @@ bool CMovementSimulation::Initialize(CBaseEntity* pEntity, MoveStorage& tMoveSto
 	if (pPlayer->m_MoveType() == MOVETYPE_NONE || pPlayer->m_MoveType() == MOVETYPE_OBSERVER)
 		pPlayer->m_MoveType() = MOVETYPE_WALK;
 
+	// the newest networked velocity, kept so it can replace the averaged one when the history shows a turn or a slow down
+	Vec3 vNewestVelocity = pPlayer->m_vecVelocity();
+	bool bAveraged = false;
 	if (auto pAvgVelocity = H::Entities.GetAvgVelocity(pPlayer->entindex()))
+	{
 		pPlayer->m_vecVelocity() = *pAvgVelocity; // only use average velocity here
+		bAveraged = true;
+	}
+	// Clamp velocity to prevent overprediction - ensure it doesn't exceed realistic max speed
+	auto ClampVelocity = [&](Vec3& vVelocity)
+		{
+			float flMaxSpeed = SDK::MaxSpeed(pPlayer, true, false);
+			float flCurrentSpeed = vVelocity.Length2D();
+			if (flCurrentSpeed > flMaxSpeed * 1.5f) // Allow some headroom for strafing peaks
+			{
+				float flScale = (flMaxSpeed * 1.5f) / flCurrentSpeed;
+				vVelocity.x *= flScale;
+				vVelocity.y *= flScale;
+			}
+		};
+	if (bAveraged)
+		ClampVelocity(pPlayer->m_vecVelocity());
 
 	pPlayer->m_bDucked() = pPlayer->IsDucking() && !pPlayer->IsDormant();
 	pPlayer->m_fFlags() &= ~FL_DUCKING; // breaks origin's z if FL_DUCKING is not removed
@@ -240,13 +369,19 @@ bool CMovementSimulation::Initialize(CBaseEntity* pEntity, MoveStorage& tMoveSto
 	pPlayer->m_bDucking() = false;
 	pPlayer->m_bInDuckJump() = false;
 
-	if (pPlayer->entindex() != I::EngineClient->GetLocalPlayer())
+	if (!bLocal)
 	{
 		pPlayer->m_vecBaseVelocity() = Vec3(); // residual basevelocity causes issues
 		if (pPlayer->IsOnGround() && !pPlayer->IsDormant())
+		{
 			pPlayer->m_vecVelocity().z = std::min(pPlayer->m_vecVelocity().z, 0.f); // step fix
+			vNewestVelocity.z = std::min(vNewestVelocity.z, 0.f);
+		}
 		else
 			pPlayer->m_hGroundEntity() = nullptr; // fix for velocity.z being set to 0 even if in air
+
+		if (!pPlayer->IsDormant() && DetectBunnyHop(m_mRecords[pPlayer->entindex()]))
+			tMoveStorage.m_bBunnyHop = true;
 	}
 	else if (Vars::Misc::Movement::Bunnyhop.Value && G::OriginalCmd.buttons & IN_JUMP)
 		tMoveStorage.m_bBunnyHop = true;
@@ -264,6 +399,25 @@ bool CMovementSimulation::Initialize(CBaseEntity* pEntity, MoveStorage& tMoveSto
 	{
 		tMoveStorage.m_bFailed = true;
 		return false;
+	}
+
+	// a grounded player that is only sliding to a stop isn't holding an input, the simulation would accelerate them again otherwise
+	const bool bCoast = !bLocal && tMoveStorage.m_bDirectMove && pPlayer->IsOnGround() && !pPlayer->IsSwimming() && !pPlayer->IsDormant() && !pPlayer->InCond(TF_COND_SHIELD_CHARGE)
+		&& DetectCoasting(m_mRecords[pPlayer->entindex()], tMoveStorage.m_MoveData.m_flMaxSpeed);
+	if (bCoast)
+		tMoveStorage.m_MoveData.m_flForwardMove = tMoveStorage.m_MoveData.m_flSideMove = 0.f;
+
+	// the averaged velocity trails behind a heading that is turning or a speed that is dropping, and the strafe and coast
+	// models extrapolate from the newest sample, so start from the newest velocity instead
+	if (bAveraged && (tMoveStorage.m_flAverageYaw || tMoveStorage.m_flStrafeYaw || bCoast))
+	{
+		ClampVelocity(vNewestVelocity);
+		pPlayer->m_vecVelocity() = vNewestVelocity;
+
+		SetupMoveData(tMoveStorage);
+		ApplyStrafeInputs(tMoveStorage, m_mRecords[pPlayer->entindex()]);
+		if (bCoast)
+			tMoveStorage.m_MoveData.m_flForwardMove = tMoveStorage.m_MoveData.m_flSideMove = 0.f;
 	}
 
 	tMoveStorage.m_vPath = { tMoveStorage.m_MoveData.m_vecAbsOrigin };
@@ -457,8 +611,11 @@ void CMovementSimulation::GetAverageYaw(MoveStorage& tMoveStorage, int iSamples)
 	float flHighMinimumDistance = bGround ? Vars::Aimbot::Projectile::GroundHighMinimumDistance.Value : Vars::Aimbot::Projectile::AirHighMinimumDistance.Value;
 	float flHighMinimumSamples = bGround ? Vars::Aimbot::Projectile::GroundHighMinimumSamples.Value : Vars::Aimbot::Projectile::AirHighMinimumSamples.Value;
 
-	// average yaw of a strafe that consistently turns in the same direction
-	float flAverageYaw = 0.f; int iTicks = 0, iSkips = 0; int iMinimum = flLowMinimumSamples;
+	// heading of the consistent strafe window, newest record first. The heading is unwrapped and relative to the newest record,
+	// so the turn rate is the slope of this series instead of only the difference between its two ends
+	std::vector<StrafeMath::HeadingSample> vHeading;
+	vHeading.push_back({ 0.f, 0.f, StrafeMath::GetSampleWeight(0.f, GetSpeedFraction(vRecords.front(), flMaxSpeed)) });
+	float flHeading = 0.f; int iTicks = 0, iSkips = 0; int iMinimum = flLowMinimumSamples;
 	YawDiffState tYawState = {};
 	iSamples = std::min(iSamples, int(vRecords.size()));
 	size_t i = 1; for (; i < iSamples; i++)
@@ -489,8 +646,9 @@ void CMovementSimulation::GetAverageYaw(MoveStorage& tMoveStorage, int iSamples)
 		if (!bResult)
 			break;
 
-		flAverageYaw += flYaw;
 		iTicks += iSampleTicks;
+		flHeading -= flYaw; // the older record pointed this far behind the newer one
+		vHeading.push_back({ float(iTicks), flHeading, StrafeMath::GetSampleWeight(float(iTicks), GetSpeedFraction(tRecord2, flMaxSpeed)) });
 	}
 #ifdef VISUALIZE_RECORDS
 	size_t i2 = i; for (; i2 < iSamples; i2++)
@@ -513,6 +671,7 @@ void CMovementSimulation::GetAverageYaw(MoveStorage& tMoveStorage, int iSamples)
 	*/
 #endif
 
+	float flAverageYaw = 0.f;
 	bool bAverage = false;
 	if (i > size_t(iMinimumStrafes + iSkips)) // valid strafes not high enough
 	{
@@ -524,80 +683,61 @@ void CMovementSimulation::GetAverageYaw(MoveStorage& tMoveStorage, int iSamples)
 			iMinimum = flDistance < flLowMinimumDistance ? flLowMinimumSamples : Math::RemapVal(flDistance, flLowMinimumDistance, flHighMinimumDistance, flLowMinimumSamples + 1, flHighMinimumSamples);
 		}
 
-		flAverageYaw /= std::max(iTicks, iMinimum);
-		if (fabsf(flAverageYaw) >= STRAFE_MIN_YAW)
-			bAverage = true;
+		float flRate = 0.f;
+		if (StrafeMath::FitHeadingRate(vHeading, flRate))
+		{	// fewer observed ticks than the minimum pull the rate towards zero, the further away the target the more samples it needs
+			flAverageYaw = flRate * float(iTicks) / float(std::max({ iTicks, iMinimum, 1 }));
+			if (fabsf(flAverageYaw) >= STRAFE_MIN_YAW)
+				bAverage = true;
+		}
 	}
 
 	// a player that keeps changing their strafe direction never accumulates a meaningful average yaw, so also
 	// measure the newest uninterrupted phase and the period at which the direction reverses
-	float flPhaseYaw = 0.f; int iPhaseTicks = 0, iPhaseSamples = 0;
-	int iScannedTicks = 0, iChangeCount = 0, iLastChangeTick = 0, iPeriodSum = 0, iPeriodCount = 0;
-	int iPreviousSign = 0; bool bInPhase = true;
-	const int iPhaseRecords = std::min(int(vRecords.size()), STRAFE_PHASE_RECORDS);
-	for (int j = 1; j < iPhaseRecords && iScannedTicks < STRAFE_PHASE_WINDOW; j++)
+	std::vector<StrafeMath::PhaseSample> vPhaseSamples;
 	{
-		auto& tRecord1 = vRecords[j - 1];
-		auto& tRecord2 = vRecords[j];
-		if (tRecord1.m_iMode != tRecord2.m_iMode || tRecord1.m_flSimTime <= tRecord2.m_flSimTime)
-			break;
-
-		int iSampleTicks = 0;
-		float flYaw = GetStrafeYaw(tRecord1, tRecord2, flMaxSpeed, iSampleTicks);
-		if (fabsf(flYaw) > STRAFE_MAX_SAMPLE_YAW)
-			break;
-
-		const int iSign = fabsf(flYaw) > 0.01f ? sign(flYaw) : iPreviousSign;
-		if (iPreviousSign && iSign && iSign != iPreviousSign)
+		int iScannedTicks = 0;
+		const int iPhaseRecords = std::min(int(vRecords.size()), STRAFE_PHASE_RECORDS);
+		for (int j = 1; j < iPhaseRecords && iScannedTicks < STRAFE_PHASE_WINDOW; j++)
 		{
-			if (iChangeCount)
-				iPeriodSum += iScannedTicks - iLastChangeTick, iPeriodCount++;
-			iLastChangeTick = iScannedTicks, iChangeCount++;
-			bInPhase = false;
-		}
-		if (bInPhase)
-			flPhaseYaw += flYaw, iPhaseTicks += iSampleTicks, iPhaseSamples++;
-		if (iSign)
-			iPreviousSign = iSign;
-		iScannedTicks += iSampleTicks;
-	}
+			auto& tRecord1 = vRecords[j - 1];
+			auto& tRecord2 = vRecords[j];
+			if (tRecord1.m_iMode != tRecord2.m_iMode || tRecord1.m_flSimTime <= tRecord2.m_flSimTime)
+				break;
 
-	int iHalfPeriod = 0;
-	if (iPeriodCount)
-	{
-		iHalfPeriod = (iPeriodSum + iPeriodCount / 2) / iPeriodCount;
-		if (iHalfPeriod < 2 || iHalfPeriod > STRAFE_PHASE_WINDOW)
-			iHalfPeriod = 0;
+			int iSampleTicks = 0;
+			float flYaw = GetStrafeYaw(tRecord1, tRecord2, flMaxSpeed, iSampleTicks);
+			if (fabsf(flYaw) > STRAFE_MAX_SAMPLE_YAW)
+				break;
+
+			vPhaseSamples.push_back({ flYaw, iSampleTicks });
+			iScannedTicks += iSampleTicks;
+		}
 	}
-	bool bStalePhase = false;
-	if (iHalfPeriod && iPhaseTicks > iHalfPeriod + std::max(iHalfPeriod / 2, 2))
-	{	// the player stayed in this direction well beyond the measured period, their alternation has stopped
-		// (the margin tolerates natural half-period jitter)
-		iHalfPeriod = 0, bStalePhase = true;
-	}
+	const StrafeMath::PhaseResult tPhase = StrafeMath::AnalyzePhases(vPhaseSamples, STRAFE_SIGN_DEADBAND, STRAFE_PHASE_WINDOW);
 
 	// phase prediction only applies to strafing in the air, where the input direction rotates along with the view
-	const float flPhaseRate = iPhaseTicks ? flPhaseYaw / iPhaseTicks : 0.f;
-	bool bPhase = !tMoveStorage.m_bDirectMove && iPhaseSamples >= 2 && iChangeCount && fabsf(flPhaseRate) >= STRAFE_MIN_YAW;
-	if (bPhase && !iHalfPeriod && iPhaseTicks > STRAFE_PHASE_WINDOW / 2)
+	const float flPhaseRate = tPhase.m_flRate;
+	bool bPhase = !tMoveStorage.m_bDirectMove && tPhase.m_iCurrentSamples >= 2 && tPhase.m_iChanges && fabsf(flPhaseRate) >= STRAFE_MIN_YAW;
+	if (bPhase && !tPhase.m_iHalfPeriod && tPhase.m_iCurrentTicks > STRAFE_PHASE_WINDOW / 2)
 		bPhase = false;	// a long standing phase without a measured period can't be extrapolated safely
-	if (bPhase && bAverage && bStalePhase)
+	if (bPhase && bAverage && tPhase.m_bStale)
 		bPhase = false;	// a settled consistent turn is better described by the average yaw
 
 	bool bUsePhase = bPhase;
-	if (bPhase && bAverage && iChangeCount < 2)
+	if (bPhase && bAverage && tPhase.m_iChanges < 2)
 	{	// a single direction change shouldn't override a stable average unless the new phase has settled
-		bUsePhase = sign(flAverageYaw) != sign(flPhaseRate) && iPhaseSamples >= 3;
+		bUsePhase = sign(flAverageYaw) != sign(flPhaseRate) && tPhase.m_iCurrentSamples >= 3;
 	}
 
 	if (bUsePhase)
 	{
 		tMoveStorage.m_flStrafeYaw = std::clamp(flPhaseRate, -STRAFE_MAX_YAW, STRAFE_MAX_YAW);
-		tMoveStorage.m_iStrafeHalfPeriod = iHalfPeriod;
-		tMoveStorage.m_iStrafeRemaining = iHalfPeriod
-			? std::max(iHalfPeriod - iPhaseTicks, 0)
-			: std::clamp(iPhaseTicks, 1, STRAFE_UNKNOWN_PERIOD_TICKS);
-		SDK::Output("MovementSimulation", std::format("flStrafeYaw calculated to {} from {} ({} period, {} changes, {} ticks left){}", tMoveStorage.m_flStrafeYaw, iPhaseTicks, iHalfPeriod, iChangeCount, tMoveStorage.m_iStrafeRemaining, bLocal ? " (local)" : "").c_str(), { 100, 255, 150 }, Vars::Debug::Logging.Value);
+		tMoveStorage.m_iStrafeHalfPeriod = tPhase.m_iHalfPeriod;
+		tMoveStorage.m_iStrafeRemaining = tPhase.m_iHalfPeriod
+			? std::max(tPhase.m_iHalfPeriod - tPhase.m_iCurrentTicks, 0)
+			: std::clamp(tPhase.m_iCurrentTicks, 1, STRAFE_UNKNOWN_PERIOD_TICKS);
+		SDK::Output("MovementSimulation", std::format("flStrafeYaw calculated to {} from {} ({} period, {} changes, {} ticks left){}", tMoveStorage.m_flStrafeYaw, tPhase.m_iCurrentTicks, tPhase.m_iHalfPeriod, tPhase.m_iChanges, tMoveStorage.m_iStrafeRemaining, bLocal ? " (local)" : "").c_str(), { 100, 255, 150 }, Vars::Debug::Logging.Value);
 	}
 	else if (bAverage)
 	{
@@ -611,9 +751,10 @@ bool CMovementSimulation::StrafePrediction(MoveStorage& tMoveStorage, bool bStra
 	tMoveStorage.m_iInputSign = 0;
 	if (bStrafe && Vars::Aimbot::Projectile::StrafePrediction.Value & (tMoveStorage.m_bDirectMove ? Vars::Aimbot::Projectile::StrafePredictionEnum::Ground : Vars::Aimbot::Projectile::StrafePredictionEnum::Air))
 	{
-		const int iStrafeSamples = tMoveStorage.m_bDirectMove
+		int iStrafeSamples = tMoveStorage.m_bDirectMove
 			? Vars::Aimbot::Projectile::GroundSamples.Value
 			: Vars::Aimbot::Projectile::AirSamples.Value;
+		iStrafeSamples = std::max(iStrafeSamples, 1); // the chunk maths below divides by it
 
 		GetAverageYaw(tMoveStorage, iStrafeSamples);
 
@@ -669,29 +810,7 @@ bool CMovementSimulation::StrafePrediction(MoveStorage& tMoveStorage, bool bStra
 		}
 	}
 
-	const bool bPredictStrafe = tMoveStorage.m_flAverageYaw || tMoveStorage.m_flStrafeYaw;
-	if (!tMoveStorage.m_bDirectMove)
-	{
-		if (!bPredictStrafe)
-			tMoveStorage.m_MoveData.m_flForwardMove = tMoveStorage.m_MoveData.m_flSideMove = 0.f;
-		else
-		{
-			const auto& vRecords = m_mRecords[tMoveStorage.m_pPlayer->entindex()];
-			if (!vRecords.empty())
-			{
-				auto& tRecord = vRecords.front();
-				Vec3 vDirection = tRecord.m_vVelocity;
-				if (!vDirection.IsZero() && tRecord.m_bInputDirection)
-				{	// fix inputs for turning
-					int iSign = sign(tMoveStorage.m_flAverageYaw ? tMoveStorage.m_flAverageYaw : tMoveStorage.m_flStrafeYaw);
-					float flForward = tMoveStorage.m_MoveData.m_flForwardMove, flSide = tMoveStorage.m_MoveData.m_flSideMove;
-					tMoveStorage.m_MoveData.m_flForwardMove = -flSide * iSign, tMoveStorage.m_MoveData.m_flSideMove = flForward * iSign;
-					tMoveStorage.m_iInputSign = iSign; // keep the input direction stable through predicted direction changes
-				}
-			}
-		}
-	}
-
+	ApplyStrafeInputs(tMoveStorage, m_mRecords[tMoveStorage.m_pPlayer->entindex()]);
 	return true;
 }
 

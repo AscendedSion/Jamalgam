@@ -42,16 +42,16 @@ MAKE_HOOK(CTFPlayerPanel_GetTeam, S::CTFPlayerPanel_GetTeam(), int,
 
 	if (auto pResource = H::Entities.GetResource(); dwRetAddr == dwDesired && pResource)
 	{
-		s_iPlayerIndex = *reinterpret_cast<int*>(uintptr_t(rcx) + 580);
+		s_iPlayerIndex = *reinterpret_cast<int*>(uintptr_t(rcx) + 612);
 
 		int iLocalTeam = pResource->m_iTeam(I::EngineClient->GetLocalPlayer());
 
 		if (Vars::Visuals::UI::RevealScoreboard.Value && !SDK::CleanScreenshot())
 			iReturn = iLocalTeam;
 		
-		if (auto pHealthBar = *reinterpret_cast<void**>(uintptr_t(rcx) + 688);
+		if (auto pHealthBar = *reinterpret_cast<void**>(uintptr_t(rcx) + 720);
 			pHealthBar && U::Memory.CallVirtual<34, bool>(pHealthBar) != (iReturn == iLocalTeam))
-			*reinterpret_cast<int*>(uintptr_t(rcx) + 624) = -1;
+			*reinterpret_cast<int*>(uintptr_t(rcx) + 656) = -1;
 	}
 
 	return iReturn;
@@ -61,7 +61,7 @@ MAKE_HOOK(vgui_Panel_SetBgColor, S::vgui_Panel_SetBgColor(), void,
 	void* rcx, Color_t color)
 {
 	DEBUG_RETURN(CTFPlayerPanel_GetTeam, rcx, color);
-
+	
 	const auto dwRetAddr = uintptr_t(_ReturnAddress());
 	const auto dwDesired = S::CTFTeamStatusPlayerPanel_Update_SetBgColor_Call();
 

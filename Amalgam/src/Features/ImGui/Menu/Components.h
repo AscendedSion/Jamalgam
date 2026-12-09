@@ -536,9 +536,9 @@ namespace ImGui
 			PopStyleVar();
 	}
 
-	inline bool FInputText(const char* sLabel, std::string& sText, float flWidth = H::Draw.Scale(150), ImGuiInputTextFlags iFlags = ImGuiInputTextFlags_None, ImGuiInputTextCallback fCallback = nullptr)
+	inline bool FInputText(const char* sLabel, std::string& sText, float flWidth = H::Draw.Scale(150), ImGuiInputTextFlags iFlags = ImGuiInputTextFlags_None, ImGuiInputTextCallback fCallback = nullptr, ImVec2 vFramePadding = { H::Draw.Scale(8), H::Draw.Scale(8) })
 	{
-		PushStyleVar(ImGuiStyleVar_FramePadding, { H::Draw.Scale(8), H::Draw.Scale(8) });
+		PushStyleVar(ImGuiStyleVar_FramePadding, vFramePadding);
 		PushItemWidth(flWidth);
 		ImVec2 vDrawPos = GetCursorPos() + GetDrawPos();
 
@@ -735,7 +735,7 @@ namespace ImGui
 		if (bReturn)
 		{
 			if (sLabel[0] != '#')
-				RenderTwoToneBackground(H::Draw.Scale(19), F::Render.Background0, F::Render.Background0p5, F::Render.Background2);
+				RenderTwoToneBackground(H::Draw.Scale(18), F::Render.Background1, F::Render.Background0p5, F::Render.Background2);
 			else
 				RenderBackground(F::Render.Background0p5, F::Render.Background2);
 		}
@@ -745,12 +745,12 @@ namespace ImGui
 		{
 			ImVec2 vOriginalPos = GetCursorPos();
 
-			DebugShift({ 0, -H::Draw.Scale(4) });
+			DebugShift({ 0, -H::Draw.Scale(6) });
 			PushFont(F::Render.FontBold);
-			TextColored(F::Render.Accent, StripDoubleHash(sLabel).c_str());
+			TextColored(F::Render.Active, StripDoubleHash(sLabel).c_str());
 			PopFont();
 
-			SetCursorPos(vOriginalPos); DebugDummy({ 0, H::Draw.Scale(10 + flPaddingMod) });
+			SetCursorPos(vOriginalPos); DebugDummy({ 0, H::Draw.Scale(11 + flPaddingMod) });
 		}
 		else if (flPaddingMod)
 			SetCursorPosY(GetCursorPosY() + H::Draw.Scale(flPaddingMod));
@@ -1156,7 +1156,7 @@ namespace ImGui
 
 		ImVec2 vOriginalPos = GetCursorPos();
 
-		auto vWrapped = WrapText(StripDoubleHash(sLabel), vSize.x - H::Draw.Scale(24));
+		auto vWrapped = WrapText(StripDoubleHash(sLabel), vSize.x - H::Draw.Scale(22));
 		int iWraps = std::min(int(vWrapped.size()), 2); // prevent too many wraps
 		vSize.y = H::Draw.Scale(6 + 18 * iWraps);
 
@@ -1164,115 +1164,38 @@ namespace ImGui
 		if (pHovered)
 			*pHovered = IsItemHovered();
 
-		auto uHash = FNV1A::Hash32Const(sLabel);
-
-		static std::unordered_map<uint32_t, float> mAnimProgress = {};
-		static std::unordered_map<uint32_t, bool> mPrevState = {};
-
-		if (!ActiveMap[uHash])
-		{
-			mAnimProgress[uHash] = *pVar ? 1.0f : 0.0f;
-			mPrevState[uHash] = *pVar;
-		}
-
-		if (mPrevState[uHash] != *pVar)
-		{
-			mPrevState[uHash] = *pVar;
-			mAnimProgress[uHash] = *pVar ? 0.0f : 1.0f;
-		}
-
-		float flLerpSpeed = 8.0f; // (higher = faster)
-		float flDeltaTime = ImGui::GetIO().DeltaTime;
-
-		if (*pVar)
-			mAnimProgress[uHash] = std::min(mAnimProgress[uHash] + flDeltaTime * flLerpSpeed, 1.0f);
-		else
-			mAnimProgress[uHash] = std::max(mAnimProgress[uHash] - flDeltaTime * flLerpSpeed, 0.0f);
-
-		float flProgress = mAnimProgress[uHash];
-
-		float flEased = flProgress < 0.5f
-			? 4.0f * flProgress * flProgress * flProgress
-			: 1.0f - std::pow(-2.0f * flProgress + 2.0f, 3.0f) / 2.0f;
-
-		ImColor tActiveColor = (iFlags & FToggleEnum::PlainColor) ? F::Render.Active : F::Render.Accent;
-		ImColor tInactiveColor = F::Render.Background1;
-		ImColor tTextActiveColor = F::Render.Active;
-		ImColor tTextInactiveColor = F::Render.Inactive;
-
-		ImColor tGradientBottomActive = F::Render.Background0p5;
-		tGradientBottomActive.Value.w = 0.5f;
-
-		ImColor tGradTopColor;
-		tGradTopColor.Value.x = tInactiveColor.Value.x + (tActiveColor.Value.x - tInactiveColor.Value.x) * flEased;
-		tGradTopColor.Value.y = tInactiveColor.Value.y + (tActiveColor.Value.y - tInactiveColor.Value.y) * flEased;
-		tGradTopColor.Value.z = tInactiveColor.Value.z + (tActiveColor.Value.z - tInactiveColor.Value.z) * flEased;
-		tGradTopColor.Value.w = tInactiveColor.Value.w + (tActiveColor.Value.w - tInactiveColor.Value.w) * flEased;
-
-		ImColor tGradBottomColor;
-		tGradBottomColor.Value.x = tInactiveColor.Value.x + (tGradientBottomActive.Value.x - tInactiveColor.Value.x) * flEased;
-		tGradBottomColor.Value.y = tInactiveColor.Value.y + (tGradientBottomActive.Value.y - tInactiveColor.Value.y) * flEased;
-		tGradBottomColor.Value.z = tInactiveColor.Value.z + (tGradientBottomActive.Value.z - tInactiveColor.Value.z) * flEased;
-		tGradBottomColor.Value.w = tInactiveColor.Value.w + (tGradientBottomActive.Value.w - tInactiveColor.Value.w) * flEased;
-
-		ImColor tLerpedTextColor;
-		tLerpedTextColor.Value.x = tTextInactiveColor.Value.x + (tTextActiveColor.Value.x - tTextInactiveColor.Value.x) * flEased;
-		tLerpedTextColor.Value.y = tTextInactiveColor.Value.y + (tTextActiveColor.Value.y - tTextInactiveColor.Value.y) * flEased;
-		tLerpedTextColor.Value.z = tTextInactiveColor.Value.z + (tTextActiveColor.Value.z - tTextInactiveColor.Value.z) * flEased;
-		tLerpedTextColor.Value.w = tTextInactiveColor.Value.w + (tTextActiveColor.Value.w - tTextInactiveColor.Value.w) * flEased;
-
-		ImColor tColor = *pVar ? tGradTopColor : tInactiveColor;
-		ImColor tTextColor = *pVar ? tLerpedTextColor : tTextInactiveColor;
-
 		if (Disabled)
 			bReturn = false;
 		else if (IsItemHovered() && GetMouseCursor() != ImGuiMouseCursor_Hand)
-		{
 			SetMouseCursor(ImGuiMouseCursor_Hand);
-
-			ImColor tTransparent = tColor;
-			tTransparent.Value.w *= (IsMouseDown(ImGuiMouseButton_Left) ? 0.1f : 0.05f) * GetStyle().Alpha;
-
-			ImDrawList* pDrawList = GetWindowDrawList();
-			ImVec2 vRectSize = ImVec2(H::Draw.Scale(12), H::Draw.Scale(12));
-
-			float flRectX = (iFlags & FToggleEnum::Right)
-				? (vSize.x - vRectSize.x - H::Draw.Scale(4))
-				: H::Draw.Scale(4);
-
-			float flPadding = H::Draw.Scale(2);
-			ImVec2 vHoverMin = GetDrawPos() + vOriginalPos + ImVec2(flRectX - flPadding, H::Draw.Scale(5 + 9 * (iWraps - 1)) - flPadding);
-			ImVec2 vHoverMax = vHoverMin + vRectSize + ImVec2(flPadding * 2.f, flPadding * 2.f);
-
-			pDrawList->AddRectFilled(vHoverMin, vHoverMax, tTransparent, 0.f);
-		}
 		if (bReturn)
-		{
 			*pVar = !*pVar;
-			mAnimProgress[uHash] = *pVar ? 0.0f : 1.0f;
-			mPrevState[uHash] = *pVar;
-		}
 
 		ImDrawList* pDrawList = GetWindowDrawList();
-		ImVec2 vRectSize = ImVec2(H::Draw.Scale(12), H::Draw.Scale(12));
-
+		ImVec2 vRectSize = ImVec2(H::Draw.Scale(11), H::Draw.Scale(11));
 		float flRectX = (iFlags & FToggleEnum::Right)
 			? (vSize.x - vRectSize.x - H::Draw.Scale(4))
 			: H::Draw.Scale(4);
-
 		ImVec2 vRectMin = GetDrawPos() + vOriginalPos + ImVec2(flRectX, H::Draw.Scale(5 + 9 * (iWraps - 1)));
 		ImVec2 vRectMax = vRectMin + vRectSize;
 
-			pDrawList->AddRectFilled(vRectMin, vRectMax, *pVar ? tActiveColor : F::Render.Background0, 0.f);
+		ImColor tAccent = (iFlags & FToggleEnum::PlainColor) ? F::Render.Active : F::Render.Accent;
+		tAccent.Value.w *= GetStyle().Alpha;
+		ImColor tInactiveFill = F::Render.Background0;
+		tInactiveFill.Value.w *= GetStyle().Alpha;
+		ImColor tBorder = F::Render.Background2;
+		tBorder.Value.w *= GetStyle().Alpha;
 
-		const ImColor tBorder = F::Render.Background2;
-		pDrawList->AddRect(vRectMin, vRectMax, tBorder, 0.f, 0, 1.f);
+		pDrawList->AddRectFilled(vRectMin, vRectMax, *pVar ? tAccent : tInactiveFill, 0.f);
+		// Round coordinates to integer pixels for crisp 1px outline
+		pDrawList->AddRect(ImVec2(std::round(vRectMin.x), std::round(vRectMin.y)), ImVec2(std::round(vRectMax.x), std::round(vRectMax.y)), tBorder, 0.f, 0, 1.f);
 
-		float flTextX = (iFlags & FToggleEnum::Right) ? H::Draw.Scale(4) : H::Draw.Scale(24);
+		ImColor tTextColor = *pVar ? F::Render.Active : F::Render.Inactive;
+		float flTextX = (iFlags & FToggleEnum::Right) ? H::Draw.Scale(4) : H::Draw.Scale(21);
 
 		for (size_t i = 0; i < iWraps; i++)
 		{
-			SetCursorPos(vOriginalPos + ImVec2(flTextX, H::Draw.Scale(5 + 18 * i)));
+			SetCursorPos(vOriginalPos + ImVec2(flTextX, H::Draw.Scale(4 + 18 * i)));
 			TextColored(tTextColor, vWrapped[i].c_str());
 		}
 
@@ -1310,7 +1233,7 @@ namespace ImGui
 		static std::unordered_map<uint32_t, std::pair<float, float>> mStaticVars = {};
 		if (!ActiveMap[uHash])
 			mStaticVars[uHash] = { flOriginal1, flOriginal2 };
-		float& flSVar1 = mStaticVars[uHash].first, &flSVar2 = mStaticVars[uHash].second;
+		float& flSVar1 = mStaticVars[uHash].first, & flSVar2 = mStaticVars[uHash].second;
 
 		if (Transparent || Disabled)
 			PushStyleVar(ImGuiStyleVar_Alpha, 0.5f);
@@ -1326,145 +1249,143 @@ namespace ImGui
 		if (iFlags & FSliderEnum::Right)
 			SameLine(vSize.x + GetStyle().WindowPadding.x * 2);
 
-		ImVec2 vOriginalPos = GetCursorPos(), vDrawPos = GetDrawPos();
-		PushStyleColor(ImGuiCol_Text, F::Render.Inactive.Value);
+		ImVec2 vOriginalPos = GetCursorPos();
+		vSize.y = H::Draw.Scale(19);
 
-		static std::unordered_map<uint32_t, float> mEntryWidth = {};
-		float& flEntryWidth = mEntryWidth[FNV1A::Hash32(sLabel)];
-#ifdef ALTERNATE_FULL_SLIDER
-		auto vWrapped = WrapText(StripDoubleHash(sLabel), bFull ? vSize.x / 2 - H::Draw.Scale(24) : vSize.x - flEntryWidth - H::Draw.Scale(20));
-#else
-		auto vWrapped = WrapText(StripDoubleHash(sLabel), vSize.x - H::Draw.Scale(14) - flEntryWidth);
-#endif
-		int iWraps = std::min(int(vWrapped.size()), 2); // prevent too many wraps
-#ifdef ALTERNATE_FULL_SLIDER
-		vSize.y = H::Draw.Scale(H::Draw.Scale(bFull ? 6 : 16) + 18 * iWraps);
-#else
-		vSize.y = H::Draw.Scale(16 + 18 * iWraps);
-#endif
+		// value text + manual entry
+		auto uHash2 = FNV1A::Hash32Const(std::format("{}## Text", sLabel).c_str());
 
-		for (size_t i = 0; i < iWraps; i++)
+		static std::string sText, sInput;
+		if (!ActiveMap[uHash2])
+			sText = pVar2 ? FormatText(fmt, flSVar1, flSVar2) : FormatText(fmt, flSVar1);
+		else
 		{
-#ifdef ALTERNATE_FULL_SLIDER
-			SetCursorPos(vOriginalPos + ImVec2(H::Draw.Scale(6), H::Draw.Scale((bFull ? 5 : 8) + 18 * i)));
-#else
-			SetCursorPos(vOriginalPos + ImVec2(H::Draw.Scale(6), H::Draw.Scale(8 + 18 * i)));
-#endif
-			TextUnformatted(vWrapped[i].c_str());
-		}
+			SetCursorPos({ -1000, vOriginalPos.y }); // lol
+			SetKeyboardFocusHere();
+			InputText("##SliderText", &sInput, ImGuiInputTextFlags_CharsDecimal); sText = sInput;
 
-#ifdef ALTERNATE_FULL_SLIDER
-		float flTextY = vOriginalPos.y + H::Draw.Scale(bFull ? 5 : 8);
-#else
-		float flTextY = vOriginalPos.y + H::Draw.Scale(8);
-#endif
-		{
-			auto uHash2 = FNV1A::Hash32Const(std::format("{}## Text", sLabel).c_str());
-
-			static std::string sText, sInput;
-			if (!ActiveMap[uHash2])
-				sText = pVar2 ? FormatText(fmt, flSVar1, flSVar2) : FormatText(fmt, flSVar1);
-			else
+			bool bEnter = U::KeyHandler.Pressed(VK_RETURN);
+			if (bEnter)
 			{
-				SetCursorPos({ -1000, flTextY }); // lol
-				SetKeyboardFocusHere();
-				InputText("##SliderText", &sInput, ImGuiInputTextFlags_CharsDecimal); sText = sInput;
-
-				bool bEnter = U::KeyHandler.Pressed(VK_RETURN);
-				if (bEnter)
+				try
 				{
-					try
+					bool bVar1 = ActiveMap[uHash2] == 1;
+					float& pVar = bVar1 ? flSVar1 : flSVar2;
+
+					pVar = sText.length() ? std::stof(sText) : 0.f;
+					if (pVar2)
 					{
-						bool bVar1 = ActiveMap[uHash2] == 1;
-						float& pVar = bVar1 ? flSVar1 : flSVar2;
-
-						pVar = sText.length() ? std::stof(sText) : 0.f;
-						if (pVar2)
-						{
-							if (bVar1)
-								pVar = std::min(pVar, *pVar2 - flStep);
-							else
-								pVar = std::max(pVar, *pVar1 + flStep);
-						}
-						if (!(iFlags & FSliderEnum::Precision))
-							pVar = pVar - fnmodf(pVar - flStep / 2, flStep) + flStep / 2;
-						if (iFlags & FSliderEnum::Clamp)
-							pVar = std::clamp(pVar, flMin, flMax);
-						else if (iFlags & FSliderEnum::Min)
-							pVar = std::max(pVar, flMin);
-						else if (iFlags & FSliderEnum::Max)
-							pVar = std::min(pVar, flMax);
-
-						*pVar1 = flSVar1;
-						if (pVar2)
-							*pVar2 = flSVar2;
+						if (bVar1)
+							pVar = std::min(pVar, *pVar2 - flStep);
+						else
+							pVar = std::max(pVar, *pVar1 + flStep);
 					}
-					catch (...) {}
+					if (!(iFlags & FSliderEnum::Precision))
+						pVar = pVar - fnmodf(pVar - flStep / 2, flStep) + flStep / 2;
+					if (iFlags & FSliderEnum::Clamp)
+						pVar = std::clamp(pVar, flMin, flMax);
+					else if (iFlags & FSliderEnum::Min)
+						pVar = std::max(pVar, flMin);
+					else if (iFlags & FSliderEnum::Max)
+						pVar = std::min(pVar, flMax);
+
+					*pVar1 = flSVar1;
+					if (pVar2)
+						*pVar2 = flSVar2;
 				}
-				if (bEnter || IsMouseClicked(ImGuiMouseButton_Left) || U::KeyHandler.Pressed(VK_ESCAPE))
-					ActiveMap[uHash2] = false;
+				catch (...) {}
 			}
-			float flWidth = FCalcTextSize(sText.c_str()).x;
-#ifdef ALTERNATE_FULL_SLIDER
-			if (bFull)
-				SetCursorPos({ vOriginalPos.x + vSize.x - H::Draw.Scale(36), flTextY });
-			else
-				SetCursorPos({ vOriginalPos.x + vSize.x - flWidth - H::Draw.Scale(6), flTextY });
-#else
-				SetCursorPos({ vOriginalPos.x + vSize.x - flWidth - H::Draw.Scale(6), flTextY });
-#endif
-
-			ImVec2 vOriginalPos2 = GetCursorPos();
-			flEntryWidth = FCalcTextSize(sText.c_str()).x;
-			TextUnformatted(sText.c_str());
-			if (!Disabled)
-			{
-				if (!Disabled && IsItemHovered() && IsWindowHovered())
-					SetMouseCursor(ImGuiMouseCursor_TextInput);
-				if (ActiveMap[uHash2])
-					pDrawList->AddRectFilled(vDrawPos + vOriginalPos2 + ImVec2(0, H::Draw.Scale(14)), vDrawPos + vOriginalPos2 + ImVec2(flWidth, H::Draw.Scale(15)), F::Render.Active, 0.f);
-				else if (IsItemClicked())
-				{
-					float* pVar = !pVar2 || GetMousePos().x - vDrawPos.x - vOriginalPos2.x < flWidth / 2 ? pVar1 : pVar2;
-					sInput = std::format("{}", *pVar); // would use to_string but i don't like its formatting
-					ActiveMap[uHash2] = pVar == pVar1 ? 1 : 2;
-				}
-			}
+			if (bEnter || IsMouseClicked(ImGuiMouseButton_Left) || U::KeyHandler.Pressed(VK_ESCAPE))
+				ActiveMap[uHash2] = false;
 		}
+		float flValueWidth = FCalcTextSize(sText.c_str()).x;
 
-		vDrawPos += vOriginalPos;
-#ifdef ALTERNATE_FULL_SLIDER
-		ImVec2 vMins = { vSize.x / 2 - H::Draw.Scale(10), vSize.y / 2 - H::Draw.Scale(1) }, vMaxs = { vSize.x - H::Draw.Scale(50), vSize.y / 2 + H::Draw.Scale(1) };
-		if (!bFull)
-			vMins = { H::Draw.Scale(6), vSize.y - H::Draw.Scale(10) }, vMaxs = { vSize.x - H::Draw.Scale(6), vSize.y - H::Draw.Scale(8) };
-#else
-		ImVec2 vMins = { H::Draw.Scale(6), vSize.y - H::Draw.Scale(10) }, vMaxs = { vSize.x - H::Draw.Scale(6), vSize.y - H::Draw.Scale(8) };
-#endif
-		ImColor tAccent = F::Render.Accent, tMuted = tAccent, tWashed = tAccent, tTransparent = tAccent;
-		{
-			float flA = GetStyle().Alpha;
-			tAccent.Value.w *= flA, tMuted.Value.w *= 0.8f * flA, tWashed.Value.w *= 0.4f * flA, tTransparent.Value.w *= 0.1f * flA;
-		}
+		ImVec2 vDrawPos = GetDrawPos() + vOriginalPos;
+		bool bWithin = !Disabled && IsWindowHovered() && IsMouseWithin(vDrawPos.x, vDrawPos.y, vSize.x, vSize.y);
 
-		bool bWithin = IsWindowHovered() && IsMouseWithin(vDrawPos.x + vMins.x - H::Draw.Scale(6), vDrawPos.y + vMins.y - H::Draw.Scale(6), (vMaxs.x - vMins.x) + H::Draw.Scale(12), (vMaxs.y - vMins.y) + H::Draw.Scale(12));
-		if (!Disabled && bWithin)
-			SetMouseCursor(ImGuiMouseCursor_Hand);
-		ImVec2 vMouse = GetMousePos();
-		float flMousePerc = (vMouse.x - (vDrawPos.x + vMins.x)) / ((vDrawPos.x + vMaxs.x) - (vDrawPos.x + vMins.x)) + (flStep / 2) / (flMax - flMin);
+		// track
+		ImColor tTrack = F::Render.Background1;
+		tTrack.Value.w *= GetStyle().Alpha;
+		pDrawList->AddRectFilled(vDrawPos, vDrawPos + vSize, tTrack, 0.f);
+
+		// fill
+		float flFillInset = H::Draw.Scale();
+		float flLowerPerc = std::clamp((flSVar1 - flMin) / (flMax - flMin), 0.f, 1.f);
+		float flUpperPerc = pVar2 ? std::clamp((flSVar2 - flMin) / (flMax - flMin), 0.f, 1.f) : flLowerPerc;
+		float flLowerPos = std::clamp(vSize.x * flLowerPerc, flFillInset, vSize.x - flFillInset);
+		float flUpperPos = std::clamp(vSize.x * flUpperPerc, flFillInset, vSize.x - flFillInset);
+
+		ImColor tFill = F::Render.Accent;
+		tFill.Value.w *= (ActiveMap[uHash] || bWithin ? 0.8f : 0.55f) * GetStyle().Alpha;
 		if (pVar2)
 		{
-			float flLowerPerc = std::clamp((flSVar1 - flMin) / (flMax - flMin), 0.f, 1.f), flUpperPerc = std::clamp((flSVar2 - flMin) / (flMax - flMin), 0.f, 1.f);
-			float flLowerPos = vMins.x + (vMaxs.x - vMins.x) * flLowerPerc, flUpperPos = vMins.x + (vMaxs.x - vMins.x) * flUpperPerc;
+			float flFillMin = std::min(flLowerPos, flUpperPos), flFillMax = std::max(flLowerPos, flUpperPos);
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(flFillMin, flFillInset), vDrawPos + ImVec2(flFillMax, vSize.y - flFillInset), tFill, 0.f);
 
-			AddSteppedRect(vDrawPos, vMins, vMaxs, vMins, { flLowerPos, vMaxs.y }, flMin, flMax, flStep, tWashed, tMuted, H::Draw.Scale(2));
-			AddSteppedRect(vDrawPos, vMins, vMaxs, { flLowerPos, vMins.y }, { flUpperPos, vMaxs.y }, flMin, flMax, flStep, tAccent, tWashed, H::Draw.Scale(2));
-			AddSteppedRect(vDrawPos, vMins, vMaxs, { flUpperPos, vMins.y }, vMaxs, flMin, flMax, flStep, tWashed, tMuted, H::Draw.Scale(2));
+			ImColor tMarker = F::Render.Accent;
+			tMarker.Value.w *= GetStyle().Alpha;
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(flLowerPos - flFillInset, 0), vDrawPos + ImVec2(flLowerPos + flFillInset, vSize.y), tMarker, 0.f);
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(flUpperPos - flFillInset, 0), vDrawPos + ImVec2(flUpperPos + flFillInset, vSize.y), tMarker, 0.f);
+		}
+		else
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(flFillInset, flFillInset), vDrawPos + ImVec2(flLowerPos, vSize.y - flFillInset), tFill, 0.f);
+
+		// border
+		float flBorderInset = H::Draw.Scale(0.5f) - 0.5f;
+		ImColor tBorder = F::Render.Background2;
+		tBorder.Value.w *= GetStyle().Alpha;
+		pDrawList->AddRect(vDrawPos + ImVec2(flBorderInset, flBorderInset), vDrawPos + vSize - ImVec2(flBorderInset, flBorderInset), tBorder, 0.f, 0, H::Draw.Scale());
+
+		// label + value
+		ImColor tLabel = F::Render.Active;
+		tLabel.Value.w *= GetStyle().Alpha;
+		ImColor tValue = F::Render.Active;
+		tValue.Value.w *= GetStyle().Alpha;
+		float flTextY = vDrawPos.y + (vSize.y - GetFontSize()) * 0.5f;
+		float flLabelMax = std::max(0.f, vSize.x - flValueWidth - H::Draw.Scale(18));
+		std::string sLabelText = TruncateText(StripDoubleHash(sLabel), flLabelMax);
+		pDrawList->AddText({ vDrawPos.x + H::Draw.Scale(6), flTextY }, tLabel, sLabelText.c_str());
+
+		float flValueX = vDrawPos.x + vSize.x - flValueWidth - H::Draw.Scale(6);
+		pDrawList->AddText({ flValueX, flTextY }, tValue, sText.c_str());
+		if (ActiveMap[uHash2])
+			pDrawList->AddRectFilled({ flValueX, vDrawPos.y + vSize.y - H::Draw.Scale(2) }, { flValueX + flValueWidth, vDrawPos.y + vSize.y }, tValue, 0.f);
+
+		// full-row hitbox so the interactive bounds match the drawn bar exactly
+		SetCursorPos(vOriginalPos);
+		Button(std::format("##{}", sLabel).c_str(), vSize);
+		bool bHovered = !Disabled && IsItemHovered();
+
+		// value text acts as the manual entry area
+		ImVec2 vValueMin = { vDrawPos.x + vSize.x - flValueWidth - H::Draw.Scale(10), vDrawPos.y };
+		ImVec2 vValueMax = { vDrawPos.x + vSize.x, vDrawPos.y + vSize.y };
+		bool bValueHovered = bHovered && IsMouseWithin(vValueMin.x, vValueMin.y, vValueMax.x - vValueMin.x, vValueMax.y - vValueMin.y);
+		if (!Disabled)
+		{
+			if (bValueHovered)
+				SetMouseCursor(ImGuiMouseCursor_TextInput);
+			else if (bHovered)
+				SetMouseCursor(ImGuiMouseCursor_Hand);
+			if (bValueHovered && IsMouseClicked(ImGuiMouseButton_Left) && !ActiveMap[uHash2])
+			{
+				float* pVar = !pVar2 || GetMousePos().x < vValueMin.x + H::Draw.Scale(4) + flValueWidth * 0.5f ? pVar1 : pVar2;
+				sInput = std::format("{}", *pVar); // would use to_string but i don't like its formatting
+				ActiveMap[uHash2] = pVar == pVar1 ? 1 : 2;
+			}
+		}
+
+		// interaction
+		ImVec2 vMouse = GetMousePos();
+		float flMousePerc = (vMouse.x - (vDrawPos.x + flFillInset)) / (vSize.x - flFillInset * 2) + (flStep / 2) / (flMax - flMin);
+		if (pVar2)
+		{
+			float flLowerPos2 = flFillInset + (vSize.x - flFillInset * 2) * flLowerPerc, flUpperPos2 = flFillInset + (vSize.x - flFillInset * 2) * flUpperPerc;
 
 			if (!Disabled)
 			{
-				if (bWithin && !ActiveMap[uHash])
+				if (bHovered && !bValueHovered && !ActiveMap[uHash] && !ActiveMap[uHash2])
 				{
-					int iVar = vMouse.x - vDrawPos.x < (flLowerPos + flUpperPos) / 2 ? 1 : 2;
+					int iVar = vMouse.x - vDrawPos.x < (flLowerPos2 + flUpperPos2) / 2 ? 1 : 2;
 					if (IsMouseClicked(ImGuiMouseButton_Left))
 						ActiveMap[uHash] = iVar;
 				}
@@ -1487,15 +1408,9 @@ namespace ImGui
 		}
 		else
 		{
-			float flPercent = std::clamp((flSVar1 - flMin) / (flMax - flMin), 0.f, 1.f);
-			float flPos = vMins.x + (vMaxs.x - vMins.x) * flPercent;
-
-			AddSteppedRect(vDrawPos, vMins, vMaxs, vMins, { flPos, vMaxs.y }, flMin, flMax, flStep, tAccent, tWashed, H::Draw.Scale(2));
-			AddSteppedRect(vDrawPos, vMins, vMaxs, { flPos, vMins.y }, vMaxs, flMin, flMax, flStep, tWashed, tMuted, H::Draw.Scale(2));
-
 			if (!Disabled)
 			{
-				if (bWithin && !ActiveMap[uHash])
+				if (bHovered && !bValueHovered && !ActiveMap[uHash] && !ActiveMap[uHash2])
 				{
 					if (IsMouseClicked(ImGuiMouseButton_Left))
 						ActiveMap[uHash] = 1;
@@ -1513,15 +1428,12 @@ namespace ImGui
 			}
 		}
 
-		PopStyleColor();
-		SetCursorPos(vOriginalPos + vMins + ImVec2(-6, -6));
-		Button("##", { vMaxs.x - vMins.x + 12, 14 }); // don't drag it around
 		SetCursorPos(vOriginalPos);
 		AddRowSize(vOriginalPos, vSize);
 		DebugDummy({ vSize.x, GetRowSize(vSize.y) });
 
 		if (pHovered)
-			*pHovered = IsItemHovered();
+			*pHovered = bHovered;
 
 		if (Transparent || Disabled)
 			PopStyleVar();
@@ -1565,6 +1477,61 @@ namespace ImGui
 	inline bool FSlider(const char* sLabel, int* pVar, int iMin, int iMax, int iStep = 1, const char* fmt = "%i", int iFlags = FSliderEnum::None, bool* pHovered = nullptr)
 	{
 		return FSlider(sLabel, pVar, nullptr, iMin, iMax, iStep, fmt, iFlags, pHovered);
+	}
+
+	inline void FDropdownArrow(ImDrawList* pDrawList, const ImVec2& vBlockMin, const ImVec2& vBlockMax, bool bActive, ImU32 uColor)
+	{
+		const float flScale = 0.7f;
+		const float flFontSize = GetFontSize();
+		ImVec2 vCenter = { vBlockMin.x + (vBlockMax.x - vBlockMin.x) * 0.5f, vBlockMin.y + (vBlockMax.y - vBlockMin.y) * 0.5f };
+		// RenderArrow() draws the glyph around pos + (FontSize / 2, FontSize * scale / 2), so offset by that
+		ImVec2 vArrowPos = { vCenter.x - flFontSize * 0.5f, vCenter.y - flFontSize * flScale * 0.5f };
+		RenderArrow(pDrawList, { std::round(vArrowPos.x), std::round(vArrowPos.y) }, uColor, bActive ? ImGuiDir_Up : ImGuiDir_Down, flScale);
+	}
+
+	inline void FDropdownPreview(ImVec2 vMin, ImVec2 vMax, bool bActive, const char* sLabel, const char* sValue)
+	{
+		ImDrawList* pDrawList = GetWindowDrawList();
+		float flAlpha = GetStyle().Alpha;
+
+		ImColor tLabel = F::Render.Inactive;
+		tLabel.Value.w *= flAlpha;
+		ImColor tValue = F::Render.Active;
+		tValue.Value.w *= flAlpha;
+		ImColor tAccent = F::Render.Accent;
+		tAccent.Value.w *= flAlpha;
+		ImColor tArrow = F::Render.Background0;
+		tArrow.Value.w *= flAlpha;
+
+		float flBlockW = H::Draw.Scale(18);
+		float flPad = H::Draw.Scale(6);
+		ImVec2 vBlockMin = { vMax.x - flBlockW, vMin.y };
+		pDrawList->AddRectFilled(vBlockMin, vMax, tAccent, 0.f);
+
+		FDropdownArrow(pDrawList, vBlockMin, vMax, bActive, tArrow);
+
+		float flTextY = vMin.y + (vMax.y - vMin.y - GetFontSize()) * 0.5f;
+		float flLeft = vMin.x + flPad;
+		float flRight = vBlockMin.x - flPad;
+		float flAvail = std::max(0.f, flRight - flLeft);
+
+		// label keeps priority, only giving up space when it alone would not fit
+		std::string sLab = sLabel ? sLabel : "";
+		float flLabelCap = flAvail * 0.6f;
+		if (FCalcTextSize(sLab.c_str()).x > flLabelCap)
+			sLab = TruncateText(sLab, int(flLabelCap));
+		float flLabelW = FCalcTextSize(sLab.c_str()).x;
+		pDrawList->AddText({ flLeft, flTextY }, tLabel, sLab.c_str());
+
+		// value takes the remaining space and is ellipsized when too long
+		float flValueMax = flAvail - flLabelW - H::Draw.Scale(8);
+		if (flValueMax > H::Draw.Scale(6))
+		{
+			std::string sVal = sValue ? sValue : "";
+			sVal = TruncateText(sVal, int(flValueMax));
+			float flValueW = FCalcTextSize(sVal.c_str()).x;
+			pDrawList->AddText({ flRight - flValueW, flTextY }, tValue, sVal.c_str());
+		}
 	}
 
 	inline bool FDropdown(const char* sLabel, int* pVar, std::vector<const char*> vEntries, std::vector<int> vValues = {}, int iFlags = FDropdownEnum::None, int iSizeOffset = 0, const char* sDefaultPreview = "None", bool* pHovered = nullptr, int* pModified = nullptr)
@@ -1660,15 +1627,15 @@ namespace ImGui
 		iSizeOffset = strstr(sLabel, "## Bind") ? 0 : H::Draw.Scale(iSizeOffset, Scale_Round);
 		vSize.x += iSizeOffset;
 
-		// Shift cursor down by an extra 5.0f units
+		// Shift cursor down to keep the frame inside the row
 		ImVec2 vOriginalPos = GetCursorPos();
-		DebugShift({ 0, GetStyle().WindowPadding.y + H::Draw.Scale(5.f) });
+		DebugShift({ 0, GetStyle().WindowPadding.y });
 
 		if (Disabled)
 		{
 			Button("##", vSize);
 			SetCursorPos(vOriginalPos);
-			DebugShift({ 0, GetStyle().WindowPadding.y + H::Draw.Scale(5.f) });
+			DebugShift({ 0, GetStyle().WindowPadding.y });
 		}
 
 		std::string sDropdownLabel = std::format("##{}", sLabel);
@@ -1681,9 +1648,9 @@ namespace ImGui
 		PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(H::Draw.Scale(6), H::Draw.Scale(2)));
 
 		// Custom Color Overrides to match dark image style
-		PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.10f, 0.10f, 0.10f, 1.00f));
-		PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.14f, 0.14f, 0.14f, 1.00f));
-		PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.12f, 0.12f, 0.12f, 1.00f));
+		PushStyleColor(ImGuiCol_FrameBg, F::Render.Background1.Value);
+		PushStyleColor(ImGuiCol_FrameBgHovered, F::Render.Background1p5.Value);
+		PushStyleColor(ImGuiCol_FrameBgActive, F::Render.Background1.Value);
 		PushStyleColor(ImGuiCol_Border, F::Render.Background2.Value);
 
 		PushItemWidth(vSize.x);
@@ -1777,28 +1744,7 @@ namespace ImGui
 		// Render custom frame preview matching reference image
 		if (BeginComboPreview())
 		{
-			ImDrawList* pDrawList = GetWindowDrawList();
-			ImVec2 vMin = GetItemRectMin();
-			ImVec2 vMax = GetItemRectMax();
-
-			std::string sCleanLabel = StripDoubleHash(sLabel);
-
-			// 1. Draw Left-aligned Label
-			ImVec2 vTextPos = vMin + ImVec2(H::Draw.Scale(6), H::Draw.Scale(2));
-			pDrawList->AddText(vTextPos, GetColorU32(ImGuiCol_Text), sCleanLabel.c_str());
-
-			// 2. Measure Right-side Content (Arrow only)
-			float flArrowSize = H::Draw.Scale(8);
-			float flRightWidth = flArrowSize + H::Draw.Scale(5);
-			float flSepX = vMax.x - flRightWidth;
-
-			// 3. Draw Vertical Separator Line with F::Render.Background2
-			pDrawList->AddLine(ImVec2(flSepX, vMin.y + 1), ImVec2(flSepX, vMax.y - 1), F::Render.Background2, 1.0f);
-
-			// 4. Draw Small Solid Down Arrow Primitive - pushed left by 3px
-			ImVec2 vArrowCenter = ImVec2(flSepX + flRightWidth * 0.5f - H::Draw.Scale(3), vMin.y + (vMax.y - vMin.y) * 0.5f);
-			RenderArrow(pDrawList, vArrowCenter - ImVec2(flArrowSize * 0.5f, flArrowSize * 0.5f), GetColorU32(ImGuiCol_Text), bActive ? ImGuiDir_Up : ImGuiDir_Down, 0.7f);
-
+			FDropdownPreview(GetItemRectMin(), GetItemRectMax(), bActive, StripDoubleHash(sLabel).c_str(), sPreview.c_str());
 			EndComboPreview();
 		}
 
@@ -1830,9 +1776,8 @@ namespace ImGui
 		if (Transparent || Disabled)
 			PushStyleVar(ImGuiStyleVar_Alpha, 0.5f);
 
-		bool bTitle = sLabel[0] != '#';
-
-		ImVec2 vSize = { GetWindowWidth(), H::Draw.Scale(bTitle ? 40 : 24) };
+		// Single-line compact height (20px scaled) matching FDropdown
+		ImVec2 vSize = { GetWindowWidth(), H::Draw.Scale(20) };
 		if (iFlags & (FDropdownEnum::Left | FDropdownEnum::Right))
 			vSize.x = vSize.x / 2 - GetStyle().WindowPadding.x * 1.5f;
 		else
@@ -1842,17 +1787,32 @@ namespace ImGui
 		iSizeOffset = strstr(sLabel, "## Bind") ? 0 : H::Draw.Scale(iSizeOffset, Scale_Round);
 		vSize.x += iSizeOffset;
 
+		// Shift cursor down to keep the frame inside the row
 		ImVec2 vOriginalPos = GetCursorPos();
 		DebugShift({ 0, GetStyle().WindowPadding.y });
 
 		if (Disabled)
-		{	// lol
+		{
 			Button("##", vSize);
 			SetCursorPos(vOriginalPos);
 			DebugShift({ 0, GetStyle().WindowPadding.y });
 		}
 
-		PushStyleVar(ImGuiStyleVar_FramePadding, { 0.f, H::Draw.Scale(bTitle ? 13.5f : 5.5f) });
+		std::string sDropdownLabel = std::format("##{}", sLabel);
+
+		// Matching Style Overrides
+		PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_PopupRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+		PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(H::Draw.Scale(6), H::Draw.Scale(2)));
+
+		// Custom Color Overrides to match dark image style
+		PushStyleColor(ImGuiCol_FrameBg, F::Render.Background1.Value);
+		PushStyleColor(ImGuiCol_FrameBgHovered, F::Render.Background1p5.Value);
+		PushStyleColor(ImGuiCol_FrameBgActive, F::Render.Background1.Value);
+		PushStyleColor(ImGuiCol_Border, F::Render.Background2.Value);
+
 		if (vEntries.empty())
 		{
 			PushStyleColor(ImGuiCol_PopupBg, {});
@@ -1861,7 +1821,7 @@ namespace ImGui
 		PushItemWidth(vSize.x);
 
 		static std::string sPreview = "", sInput = "", sTab = "\n";
-		if (BeginCombo(std::format("##{}", sLabel).c_str(), "", ImGuiComboFlags_CustomPreview | ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge))
+		if (BeginCombo(sDropdownLabel.c_str(), "", ImGuiComboFlags_CustomPreview | ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge))
 		{
 			if (!ActiveMap[uHash])
 				sPreview = sInput = "";
@@ -1932,8 +1892,7 @@ namespace ImGui
 					}
 				}
 
-				DebugDummy({ 0, H::Draw.Scale(8) });
-				PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, H::Draw.Scale(19) });
+				PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, H::Draw.Scale(4) });
 
 				bool bDivider = false;
 				for (int i = 0; i < vValid.size(); i++)
@@ -1945,7 +1904,7 @@ namespace ImGui
 						{
 							ImVec2 vDrawPos = GetDrawPos(); float flPosY = GetCursorPosY();
 							ImColor tInactive = F::Render.Inactive; tInactive.Value.w *= GetStyle().Alpha;
-							GetWindowDrawList()->AddRectFilled(vDrawPos + ImVec2(H::Draw.Scale(17), flPosY), vDrawPos + ImVec2(GetWindowWidth() - H::Draw.Scale(17), flPosY + H::Draw.Scale(1)), tInactive, 0.f);
+							GetWindowDrawList()->AddRectFilled(vDrawPos + ImVec2(H::Draw.Scale(6), flPosY), vDrawPos + ImVec2(GetWindowWidth() - H::Draw.Scale(6), flPosY + H::Draw.Scale(1)), tInactive, 0.f);
 							DebugDummy({});
 						}
 						bDivider = true;
@@ -1961,19 +1920,13 @@ namespace ImGui
 					}
 
 					bool bActive = FNV1A::Hash32(pVar->c_str()) == FNV1A::Hash32(sEntry.c_str());
-					ImVec2 vOriginalPos3 = GetCursorPos();
 					if (FSelectable(std::format("##{}{}", sEntry, i).c_str(), nullptr, 0, bActive))
 						*pVar = sEntry, bReturn = true;
-
-					ImVec2 vOriginalPos4 = GetCursorPos();
-					SetCursorPos(vOriginalPos3 + ImVec2(H::Draw.Scale(18), 0));
+					SameLine(H::Draw.Scale(8));
 					TextColored(bActive ? F::Render.Active : F::Render.Inactive, sEntry.c_str());
-					SameLine(); DebugDummy({ H::Draw.Scale(!GetCurrentWindow()->ScrollbarY ? 16 : 9), 0 });
-					SetCursorPos(vOriginalPos4);
 				}
 
 				PopStyleVar();
-				SetCursorPosY(GetCursorPosY() - H::Draw.Scale(10)); DebugDummy({});
 			}
 
 			if ((bEnter || iFlags & FSDropdownEnum::AutoUpdate) && (iFlags & FSDropdownEnum::Custom || vEntries.empty()))
@@ -1986,55 +1939,13 @@ namespace ImGui
 		else
 			ActiveMap[uHash] = false;
 		if (!Disabled && IsItemHovered())
-			SetMouseCursor(ImGuiMouseCursor_TextInput);
+			SetMouseCursor(ImGuiMouseCursor_Hand);
 		if (pHovered)
 			*pHovered = IsItemHovered();
 		if (BeginComboPreview())
 		{
-			ImVec2 vOriginalPos2 = GetCursorPos();
-
-			if (bTitle)
-			{
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(-6)));
-				PushFont(F::Render.FontSmall);
-				TextColored(F::Render.Inactive, TruncateText(StripDoubleHash(sLabel), vSize.x - H::Draw.Scale(vEntries.empty() ? 24 : 45)).c_str());
-				PopFont();
-
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(8)));
-				TextUnformatted(TruncateText(ActiveMap[uHash] ? sPreview : *pVar, vSize.x - H::Draw.Scale(vEntries.empty() ? 24 : 45)).c_str());
-
-				if (!vEntries.empty())
-				{
-					SetCursorPos(vOriginalPos2 + ImVec2(vSize.x - H::Draw.Scale(24), H::Draw.Scale(-1)));
-					IconImage(ActiveMap[uHash] ? ICON_MD_KEYBOARD_ARROW_UP : ICON_MD_KEYBOARD_ARROW_DOWN);
-				}
-
-				if (ActiveMap[uHash] || iFlags & FSDropdownEnum::Custom || vEntries.empty())
-				{
-					ImVec2 vDrawPos = GetDrawPos() + vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(22));
-					vDrawPos.x = floorf(vDrawPos.x), vDrawPos.y = floorf(vDrawPos.y);
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(vSize.x - H::Draw.Scale(vEntries.empty() ? 25 : 45), H::Draw.Scale(2)), ActiveMap[uHash] ? F::Render.Active : F::Render.Inactive, 0.f);
-				}
-			}
-			else
-			{
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), 0));
-				TextUnformatted(TruncateText(ActiveMap[uHash] ? sPreview : *pVar, vSize.x - H::Draw.Scale(vEntries.empty() ? 24 : 45)).c_str());
-
-				if (!vEntries.empty())
-				{
-					SetCursorPos(vOriginalPos2 + ImVec2(vSize.x - H::Draw.Scale(24), H::Draw.Scale(-1)));
-					IconImage(ActiveMap[uHash] ? ICON_MD_KEYBOARD_ARROW_UP : ICON_MD_KEYBOARD_ARROW_DOWN);
-				}
-
-				if (ActiveMap[uHash] || iFlags & FSDropdownEnum::Custom || vEntries.empty())
-				{
-					ImVec2 vDrawPos = GetDrawPos() + vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(14));
-					vDrawPos.x = floorf(vDrawPos.x), vDrawPos.y = floorf(vDrawPos.y);
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(vSize.x - H::Draw.Scale(vEntries.empty() ? 25 : 45), H::Draw.Scale(2)), ActiveMap[uHash] ? F::Render.Active : F::Render.Inactive, 0.f);
-				}
-			}
-
+			const char* sDisplay = ActiveMap[uHash] ? sPreview.c_str() : pVar->c_str();
+			FDropdownPreview(GetItemRectMin(), GetItemRectMax(), ActiveMap[uHash], StripDoubleHash(sLabel).c_str(), sDisplay);
 			EndComboPreview();
 		}
 
@@ -2044,11 +1955,12 @@ namespace ImGui
 			PopStyleColor();
 			PopStyleVar();
 		}
-		PopStyleVar();
+		PopStyleColor(4);
+		PopStyleVar(5);
 
 		SetCursorPos(vOriginalPos);
 		AddRowSize(vOriginalPos, vSize + ImVec2(0, GetStyle().WindowPadding.y));
-		DebugDummy({ vSize.x, GetRowSize(vSize.y + GetStyle().WindowPadding.y) });
+		DebugDummy({ vSize.x, GetRowSize(vSize.y) });
 
 		if (Transparent || Disabled)
 			PopStyleVar();
@@ -2282,15 +2194,15 @@ namespace ImGui
 		}
 
 		std::sort(vMaterials.begin(), vMaterials.end(), [&](const auto& a, const auto& b) -> bool
-		{
-			// keep locked materials higher
-			if (a.m_bLocked && !b.m_bLocked)
-				return true;
-			if (!a.m_bLocked && b.m_bLocked)
-				return false;
+			{
+				// keep locked materials higher
+				if (a.m_bLocked && !b.m_bLocked)
+					return true;
+				if (!a.m_bLocked && b.m_bLocked)
+					return false;
 
-			return a.m_sName < b.m_sName;
-		});
+				return a.m_sName < b.m_sName;
+			});
 
 		std::vector<std::string> vEntries = { "Original" };
 		for (auto& pair : vMaterials)
@@ -2301,8 +2213,6 @@ namespace ImGui
 
 		if (Transparent || Disabled)
 			PushStyleVar(ImGuiStyleVar_Alpha, 0.5f);
-
-		bool bTitle = sLabel[0] != '#';
 
 		std::unordered_map<std::string, std::vector<std::pair<std::string, Color_t>>::iterator> mIts = {};
 		for (auto it = pVar->begin(); it != pVar->end(); it++)
@@ -2318,44 +2228,98 @@ namespace ImGui
 			sPreview.pop_back(); sPreview.pop_back();
 		}
 
-		ImVec2 vSize = { GetWindowWidth(), H::Draw.Scale(bTitle ? 40 : 24) };
+		// Single-line compact height (20px scaled) matching FDropdown
+		ImVec2 vSize = { GetWindowWidth(), H::Draw.Scale(20) };
 		if (iFlags & (FDropdownEnum::Left | FDropdownEnum::Right))
 			vSize.x = vSize.x / 2 - GetStyle().WindowPadding.x * 1.5f;
 		else
 			vSize.x -= GetStyle().WindowPadding.x * 2.f;
+
 		if (iFlags & FDropdownEnum::Right)
 			SameLine(vSize.x + GetStyle().WindowPadding.x * 2.f);
+
 		iSizeOffset = strstr(sLabel, "## Bind") ? 0 : H::Draw.Scale(iSizeOffset, Scale_Round);
 		vSize.x += iSizeOffset;
 
+		// Shift cursor down to keep the frame inside the row
 		ImVec2 vOriginalPos = GetCursorPos();
 		DebugShift({ 0, GetStyle().WindowPadding.y });
 
 		if (Disabled)
-		{	// lol
+		{
 			Button("##", vSize);
 			SetCursorPos(vOriginalPos);
 			DebugShift({ 0, GetStyle().WindowPadding.y });
 		}
 
-		PushStyleVar(ImGuiStyleVar_FramePadding, { 0.f, H::Draw.Scale(bTitle ? 13.5f : 5.5f) });
+		std::string sDropdownLabel = std::format("##{}", sLabel);
+
+		// Matching Style Overrides
+		PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_PopupRounding, 0.0f);
+		PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+		PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(H::Draw.Scale(6), H::Draw.Scale(2)));
+
+		// Custom Color Overrides to match dark image style
+		PushStyleColor(ImGuiCol_FrameBg, F::Render.Background1.Value);
+		PushStyleColor(ImGuiCol_FrameBgHovered, F::Render.Background1p5.Value);
+		PushStyleColor(ImGuiCol_FrameBgActive, F::Render.Background1.Value);
+		PushStyleColor(ImGuiCol_Border, F::Render.Background2.Value);
+
 		PushItemWidth(vSize.x);
 
-		bool bActive = false;
-		if (BeginCombo(std::format("##{}", sLabel).c_str(), "", ImGuiComboFlags_CustomPreview | ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge))
-		{
-			bActive = true;
+		// Calculate target full height of content for animation scaling
+		float flMaxContentHeight = (vEntries.size() * H::Draw.Scale(18.f)) + GetStyle().WindowPadding.y * 2.f;
 
-			DebugDummy({ 0, 8 });
-			PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, H::Draw.Scale(19) });
+		// Retrieve dynamic animation progress
+		float flAnimProgress = DropdownAnimations[sDropdownLabel];
+		if (flAnimProgress <= 0.0f && !DropdownStates[sDropdownLabel])
+			flAnimProgress = 1.0f;
+
+		// Scale current popup height by animation progress for smooth sliding
+		float flCurrentAnimatedHeight = std::max(1.0f, flMaxContentHeight * flAnimProgress);
+		SetNextWindowSizeConstraints(ImVec2(vSize.x, 0.0f), ImVec2(vSize.x, flCurrentAnimatedHeight));
+
+		// Hide standard combo preview & arrow button so we draw custom layout
+		bool bActive = BeginCombo(sDropdownLabel.c_str(), "", ImGuiComboFlags_CustomPreview | ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge);
+
+		if (DropdownStates[sDropdownLabel] != bActive)
+		{
+			DropdownStates[sDropdownLabel] = bActive;
+			DropdownStartTimes[sDropdownLabel] = GetTime();
+			DropdownAnimations[sDropdownLabel] = 0.f;
+		}
+
+		// Update Animation Time Progress (Smooth Easing)
+		if (DropdownStates[sDropdownLabel])
+		{
+			float flAnimTime = GetTime() - DropdownStartTimes[sDropdownLabel];
+			flAnimProgress = std::clamp(flAnimTime / 0.15f, 0.f, 1.f);
+			flAnimProgress = flAnimProgress * flAnimProgress * (3.f - 2.f * flAnimProgress);
+		}
+		else
+		{
+			float flAnimTime = GetTime() - DropdownStartTimes[sDropdownLabel];
+			flAnimProgress = std::clamp(1.f - flAnimTime / 0.15f, 0.f, 1.f);
+			flAnimProgress = flAnimProgress * flAnimProgress * (3.f - 2.f * flAnimProgress);
+		}
+		DropdownAnimations[sDropdownLabel] = flAnimProgress;
+
+		if (bActive)
+		{
+			PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, H::Draw.Scale(4) });
+
 			for (int i = 0; i < vEntries.size(); i++)
 			{
 				auto& sEntry = vEntries[i];
 				if (FNV1A::Hash32(sEntry.c_str()) == FNV1A::Hash32Const("##Divider"))
 				{
-					ImVec2 vDrawPos = GetDrawPos(); float flPosY = GetCursorPosY();
-					ImColor tInactive = F::Render.Inactive; tInactive.Value.w *= GetStyle().Alpha;
-					GetWindowDrawList()->AddRectFilled(vDrawPos + ImVec2(H::Draw.Scale(17), flPosY), vDrawPos + ImVec2(GetWindowWidth() - H::Draw.Scale(17), flPosY + H::Draw.Scale(1)), tInactive, 0.f);
+					ImVec2 vDrawPos = GetDrawPos();
+					float flPosY = GetCursorPosY();
+					ImColor tInactive = F::Render.Inactive;
+					tInactive.Value.w *= GetStyle().Alpha;
+					GetWindowDrawList()->AddRectFilled(vDrawPos + ImVec2(H::Draw.Scale(6), flPosY), vDrawPos + ImVec2(GetWindowWidth() - H::Draw.Scale(6), flPosY + H::Draw.Scale(1)), tInactive, 0.f);
 					DebugDummy({});
 					continue;
 				}
@@ -2365,13 +2329,12 @@ namespace ImGui
 				int iEntry = bFlagActive ? std::distance(pVar->begin(), mIts[sEntry]) + 1 : 0;
 
 				ImVec2 vOriginalPos2 = GetCursorPos();
-				if (bFlagActive) // do here so as to not sink input
+				if (bFlagActive)
 				{
 					SetCursorPos(vOriginalPos2 + ImVec2(vSize.x - H::Draw.Scale(31), H::Draw.Scale(1)));
 					ColorPicker(std::format("MaterialColor{}", iEntry).c_str(), &it->second->second, false);
 					SetCursorPos(vOriginalPos2);
 				}
-				bool bHovered = bFlagActive ? IsItemHovered() : false;
 
 				if (FSelectable(std::format("##{}{}", sEntry, i).c_str(), nullptr, 0, bFlagActive, ImGuiSelectableFlags_DontClosePopups))
 				{
@@ -2381,65 +2344,40 @@ namespace ImGui
 						pVar->emplace_back(sEntry, Color_t());
 					bReturn = true;
 				}
-				bHovered = !bHovered && IsItemHovered();
 
-				// shift based on number of digits in var size
-				ImVec2 vOriginalPos3 = GetCursorPos();
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(40 + 6 * int(log10(std::max(pVar->size(), 1ui64)))), 0));
-				TextColored(bFlagActive ? F::Render.Active : F::Render.Inactive, (bHovered ? sEntry : TruncateText(sEntry, vSize.x - (bFlagActive ? 81 : 57))).c_str());
-				SameLine(); DebugDummy({ H::Draw.Scale(!GetCurrentWindow()->ScrollbarY ? 16 : 9), 0 });
+				SameLine(H::Draw.Scale(8));
+				TextColored(bFlagActive ? F::Render.Active : F::Render.Inactive, "%s", StripDoubleHash(sEntry.c_str()).c_str());
 
 				if (bFlagActive)
 				{
-					SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(18), 0));
+					SameLine(vSize.x - H::Draw.Scale(45));
 					TextColored(F::Render.Accent, "%i", iEntry);
 				}
-				SetCursorPos(vOriginalPos3);
 			}
 			PopStyleVar();
-			SetCursorPosY(GetCursorPosY() - 10); DebugDummy({});
-
 			EndCombo();
 		}
-		if (!Disabled && IsItemHovered())
-			SetMouseCursor(ImGuiMouseCursor_Hand);
-		if (pHovered)
-			*pHovered = IsItemHovered();
+
+		// Render custom frame preview matching FDropdown design
 		if (BeginComboPreview())
 		{
-			ImVec2 vOriginalPos2 = GetCursorPos();
-
-			if (bTitle)
-			{
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(-6)));
-				PushFont(F::Render.FontSmall);
-				TextColored(F::Render.Inactive, TruncateText(StripDoubleHash(sLabel), vSize.x - H::Draw.Scale(45)).c_str());
-				PopFont();
-
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), H::Draw.Scale(8)));
-				TextUnformatted(TruncateText(sPreview, vSize.x - H::Draw.Scale(45)).c_str());
-
-				SetCursorPos(vOriginalPos2 + ImVec2(vSize.x - H::Draw.Scale(24), H::Draw.Scale(-1)));
-				IconImage(bActive ? ICON_MD_KEYBOARD_ARROW_UP : ICON_MD_KEYBOARD_ARROW_DOWN);
-			}
-			else
-			{
-				SetCursorPos(vOriginalPos2 + ImVec2(H::Draw.Scale(12), 0));
-				TextUnformatted(TruncateText(sPreview, vSize.x - H::Draw.Scale(45)).c_str());
-
-				SetCursorPos(vOriginalPos2 + ImVec2(vSize.x - H::Draw.Scale(24), H::Draw.Scale(-1)));
-				IconImage(bActive ? ICON_MD_KEYBOARD_ARROW_UP : ICON_MD_KEYBOARD_ARROW_DOWN);
-			}
-
+			FDropdownPreview(GetItemRectMin(), GetItemRectMax(), bActive, StripDoubleHash(sLabel).c_str(), sPreview.c_str());
 			EndComboPreview();
 		}
 
 		PopItemWidth();
-		PopStyleVar();
+		PopStyleColor(4);
+		PopStyleVar(5);
 
+		if (!Disabled && IsItemHovered())
+			SetMouseCursor(ImGuiMouseCursor_Hand);
+		if (pHovered)
+			*pHovered = IsItemHovered();
+
+		// Restore original row advancement math
 		SetCursorPos(vOriginalPos);
 		AddRowSize(vOriginalPos, vSize + ImVec2(0, GetStyle().WindowPadding.y));
-		DebugDummy({ vSize.x, GetRowSize(vSize.y + GetStyle().WindowPadding.y) });
+		DebugDummy({ vSize.x, GetRowSize(vSize.y) });
 
 		if (Transparent || Disabled)
 			PopStyleVar();

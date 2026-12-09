@@ -96,6 +96,7 @@ private:
 
 	void CalculateAngle(const Vec3& vLocalPos, const Vec3& vTargetPos, int iSimTime, Solution_t& tOut, uint8_t iFlags = CalculateFlagsEnum::Accuracy, int iTolerance = -1);
 	bool TestAngle(const Vec3& vPoint, const Vec3& vAngles, int iSimTime, uint8_t iType, uint8_t iFlags, bool bSecondTest = false);
+	bool RunNeckbreaker(const Vec3& vPoint, float flPitch, float flYaw, int iSimTime, uint8_t iType, uint8_t iFlags, Vec3& vOutAngles);
 
 	bool HandlePoint(const Vec3& vOrigin, int iSimTime, float flPitch, float flYaw, float flTime, const Vec3& vPoint, uint8_t iType = PointTypeEnum::Direct, uint8_t iFlags = PointFlagsEnum::Regular);
 	bool HandleDirect(DirectHistory_t& vDirectHistory);

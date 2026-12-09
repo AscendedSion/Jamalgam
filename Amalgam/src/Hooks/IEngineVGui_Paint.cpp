@@ -14,6 +14,8 @@
 #include "../Features/PacketManip/AntiAim/AntiAim.h"
 #include "../Features/Aimbot/AutoHeal/AutoHeal.h"
 #include "../Features/Debug/Debug.h"
+#include "../Features/Misc/Misc.h"
+#include "../Features/MovementDetections/MovementDetections.h"
 
 MAKE_HOOK(IEngineVGui_Paint, U::Memory.GetVirtual(I::EngineVGui, 14), void,
 	void* rcx, int iMode)
@@ -48,16 +50,12 @@ MAKE_HOOK(IEngineVGui_Paint, U::Memory.GetVirtual(I::EngineVGui, 14), void,
 #endif
 			F::NoSpreadHitscan.Draw(pLocal);
 			F::PlayerConditions.Draw(pLocal);
-			F::Backtrack.Draw(pLocal);
 			F::SpectatorList.Draw(pLocal);
 			F::CritHack.Draw(pLocal);
-			F::Ticks.Draw(pLocal);
-
-#ifdef DEBUG_INFO
+			F::Visuals.Watermark();
 			F::Debug.Draw(pLocal);
-#endif 
+			F::MovementDetections.Draw(pLocal);
 		}
-		H::Draw.StringOutlined(H::Fonts.GetFont(FONT_ESP_SMALL), 20, 600, { 240, 240, 240, 255 }, { 0,0,0,255 }, ALIGN_TOPLEFT, "JAMALGAM FOR TEAM FORTRESS 2 X64");
 		H::Draw.End();
 	}
 

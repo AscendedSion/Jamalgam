@@ -67,6 +67,8 @@
     <ClCompile Include="src\Features\Visuals\PlayerConditions\PlayerConditions.cpp" />
     <ClCompile Include="src\Features\Visuals\OffscreenArrows\OffscreenArrows.cpp" />
     <ClCompile Include="src\Features\Visuals\SpectatorList\SpectatorList.cpp" />
+    <ClCompile Include="src\Features\MovementDetections\MovementDetections.cpp" />
+    <ClCompile Include="src\Features\MovementAssistant\MovementAssistant.cpp" />
     <ClCompile Include="src\Features\Visuals\Visuals.cpp" />
     <ClCompile Include="src\SDK\Definitions\Main\CTFWeaponBase.cpp" />
     <ClCompile Include="src\SDK\Definitions\Main\MD5.cpp" />
@@ -209,6 +211,7 @@
     <ClCompile Include="src\Features\AntiCheatCompatibility\AntiCheatCompatibility.cpp" />
     <ClCompile Include="src\Features\Debug\Debug.cpp" />
     <ClCompile Include="src\Hooks\CTFGrapplingHook_ItemPostFrame.cpp" />
+    <ClCompile Include="src\Features\Simulation\MovementSimulation\StrafeMathTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Utils\UtlVector\UtlVector.h" />
@@ -409,6 +412,8 @@
     <ClInclude Include="src\Features\Resolver\Resolver.h" />
     <ClInclude Include="src\Features\Simulation\MovementSimulation\MovementSimulation.h" />
     <ClInclude Include="src\Features\Simulation\ProjectileSimulation\ProjectileSimulation.h" />
+    <ClInclude Include="src\Features\MovementDetections\MovementDetections.h" />
+    <ClInclude Include="src\Features\MovementAssistant\MovementAssistant.h" />
     <ClInclude Include="src\Features\Ticks\Ticks.h" />
     <ClInclude Include="src\Features\Visuals\Chams\Chams.h" />
     <ClInclude Include="src\Features\Visuals\ESP\ESP.h" />
@@ -627,7 +632,7 @@
     <ClInclude Include="src\Features\AntiCheatCompatibility\AntiCheatCompatibility.h" />
     <ClInclude Include="src\Features\Debug\Debug.h" />
     <ClInclude Include="src\Features\ImGui\Easings\Easings.h" />
-    <ClInclude Include="src\Features\ImGui\Fonts\minecraft.h" />
+    <ClInclude Include="src\Features\Simulation\MovementSimulation\StrafeMath.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="cpp.hint" />

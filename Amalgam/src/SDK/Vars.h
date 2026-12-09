@@ -167,8 +167,8 @@ public:
 
 NAMESPACE_BEGIN(Vars)
 	NAMESPACE_BEGIN(Menu)
-		CVar(CheatTitle, "Cheat title", std::string("Amalgam"), VISUAL | DROPDOWN_AUTOUPDATE);
-		CVar(CheatTag, "Cheat tag", std::string("[Amalgam]"), VISUAL);
+		CVar(CheatTitle, "Cheat title", std::string("Jamalgam"), VISUAL | DROPDOWN_AUTOUPDATE);
+		CVar(CheatTag, "Cheat tag", std::string("[JAMAL]"), VISUAL);
 		CVar(PrimaryKey, "Primary key", VK_INSERT, NOBIND);
 		CVar(SecondaryKey, "Secondary key", VK_F3, NOBIND);
 
@@ -177,10 +177,11 @@ NAMESPACE_BEGIN(Vars)
 		CVar(MenuShowsBinds, "Menu shows binds", false, NOBIND);
 
 		CVarEnum(Indicators, "Indicators", 0b00000, VISUAL | DROPDOWN_MULTI, nullptr,
-			VA_LIST("Ticks", "Crit hack", "Spectators", "Ping", "Conditions", "Seed prediction"),
-			Ticks = 1 << 0, CritHack = 1 << 1, Spectators = 1 << 2, Ping = 1 << 3, Conditions = 1 << 4, SeedPrediction = 1 << 5);
+			VA_LIST("Crit hack", "Spectators", "Conditions", "Seed prediction"),
+			CritHack = 1 << 1, Spectators = 1 << 2, Conditions = 1 << 4, SeedPrediction = 1 << 5);
 
 		CVar(BindsDisplay, "Binds display", DragBox_t(100, 100), VISUAL | NOBIND);
+		CVar(WatermarkDisplay, "Watermark display", DragBox_t(), VISUAL | NOBIND);
 		CVar(TicksDisplay, "Ticks display", DragBox_t(), VISUAL | NOBIND);
 		CVar(CritsDisplay, "Crits display", DragBox_t(), VISUAL | NOBIND);
 		CVar(SpectatorsDisplay, "Spectators display", DragBox_t(), VISUAL | NOBIND);
@@ -193,7 +194,7 @@ NAMESPACE_BEGIN(Vars)
 
 		NAMESPACE_BEGIN(Theme)
 			CVar(Accent, "Accent color", Color_t(175, 150, 255, 255), VISUAL);
-			CVar(Background, "Background color", Color_t(0, 0, 0, 250), VISUAL);
+			CVar(Background, "Background color", Color_t(15, 15, 15, 240), VISUAL);
 			CVar(Active, "Active color", Color_t(255, 255, 255, 255), VISUAL);
 			CVar(Inactive, "Inactive color", Color_t(150, 150, 150, 255), VISUAL);
 		NAMESPACE_END(Theme)
@@ -222,31 +223,31 @@ NAMESPACE_BEGIN(Vars)
 		CVar(Line, "Line color", Color_t(255, 255, 255, 255), VISUAL);
 		CVar(LineIgnoreZ, "Line ignore Z color", Color_t(255, 255, 255, 0), VISUAL);
 
-		CVar(BoneHitboxEdge, "Bone hitbox edge color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(BoneHitboxEdgeIgnoreZ, "Bone hitbox edge ignore Z color", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(BoneHitboxEdge, "Bone hitbox edge", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(BoneHitboxEdgeIgnoreZ, "Bone hitbox edge ignoreZ", Color_t(255, 255, 255, 0), VISUAL);
 		CVar(BoneHitboxFace, "Bone hitbox face color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(BoneHitboxFaceIgnoreZ, "Bone hitbox face ignore Z color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(TargetHitboxEdge, "Target hitbox edge color", Color_t(255, 150, 150, 255), VISUAL);
-		CVar(TargetHitboxEdgeIgnoreZ, "Target hitbox edge ignore Z color", Color_t(255, 150, 150, 0), VISUAL);
-		CVar(TargetHitboxFace, "Target hitbox face color", Color_t(255, 150, 150, 0), VISUAL);
-		CVar(TargetHitboxFaceIgnoreZ, "Target hitbox face ignore Z color", Color_t(255, 150, 150, 0), VISUAL);
-		CVar(BoundHitboxEdge, "Bound hitbox edge color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(BoundHitboxEdgeIgnoreZ, "Bound hitbox edge ignore Z color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(BoundHitboxFace, "Bound hitbox face color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(BoundHitboxFaceIgnoreZ, "Bound hitbox face ignore Z color", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(BoneHitboxFaceIgnoreZ, "Bone hitbox face ignoreZ", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(TargetHitboxEdge, "T hitbox edge", Color_t(255, 150, 150, 255), VISUAL);
+		CVar(TargetHitboxEdgeIgnoreZ, "T hitbox edge ignoreZ", Color_t(255, 150, 150, 0), VISUAL);
+		CVar(TargetHitboxFace, "T hitbox face", Color_t(255, 150, 150, 0), VISUAL);
+		CVar(TargetHitboxFaceIgnoreZ, "T hitbox face ignoreZ", Color_t(255, 150, 150, 0), VISUAL);
+		CVar(BoundHitboxEdge, "B hitbox edge", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(BoundHitboxEdgeIgnoreZ, "B hitbox edge ignoreZ", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(BoundHitboxFace, "B hitbox face", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(BoundHitboxFaceIgnoreZ, "B hitbox face ignoreZ", Color_t(255, 255, 255, 0), VISUAL);
 
-		CVar(PlayerPath, "Player path color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(PlayerPathIgnoreZ, "Player path ignore Z color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(ProjectilePath, "Projectile path color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(ProjectilePathIgnoreZ, "Projectile path ignore Z color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(TrajectoryPath, "Trajectory path color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(TrajectoryPathIgnoreZ, "Trajectory path ignore Z color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(ShotPath, "Shot path color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(ShotPathIgnoreZ, "Shot path ignore Z color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(SplashRadius, "Splash radius color", Color_t(255, 255, 255, 0), VISUAL);
-		CVar(SplashRadiusIgnoreZ, "Splash radius ignore Z color", Color_t(255, 255, 255, 255), VISUAL);
-		CVar(RealPath, "Real path color", Color_t(255, 255, 255, 0), NOSAVE | DEBUGVAR);
-		CVar(RealPathIgnoreZ, "Real path ignore Z color", Color_t(255, 255, 255, 255), NOSAVE | DEBUGVAR);
+		CVar(PlayerPath, "Player path", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(PlayerPathIgnoreZ, "Player path ignoreZ", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(ProjectilePath, "Projectile path", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(ProjectilePathIgnoreZ, "Projectile path ignoreZ", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(TrajectoryPath, "Trajectory path", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(TrajectoryPathIgnoreZ, "Trajectory path ignoreZ", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(ShotPath, "Shot path", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(ShotPathIgnoreZ, "Shot path ignoreZ", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(SplashRadius, "Splash radius", Color_t(255, 255, 255, 0), VISUAL);
+		CVar(SplashRadiusIgnoreZ, "Splash radius ignoreZ", Color_t(255, 255, 255, 255), VISUAL);
+		CVar(RealPath, "Real path", Color_t(255, 255, 255, 0), NOSAVE | DEBUGVAR);
+		CVar(RealPathIgnoreZ, "Real path ignoreZ", Color_t(255, 255, 255, 255), NOSAVE | DEBUGVAR);
 	NAMESPACE_END(Colors)
 
 	NAMESPACE_BEGIN(Aimbot)
@@ -273,6 +274,7 @@ NAMESPACE_BEGIN(Vars)
 			CVar(FOVCircle, "FOV Circle", true, VISUAL);
 			CVar(LeadAndRestrict, "Lead and restrict", false, VISUAL);
 			CVar(NoSpread, "No spread", false);
+			CVar(NoSpreadRollAngles, "No spread roll angles", false);
 
 			CVarEnum(AimHoldsFire, "Aim holds fire", 2, NOSAVE | DEBUGVAR, nullptr,
 				VA_LIST("False", "Minigun only", "Always"),
@@ -281,7 +283,7 @@ NAMESPACE_BEGIN(Vars)
 			CVar(NoSpreadAverage, "No spread average", 5, NOSAVE | DEBUGVAR | SLIDER_MIN, 1, 25);
 			CVar(NoSpreadInterval, "No spread interval", 0.1f, NOSAVE | DEBUGVAR | SLIDER_MIN, 0.05f, 5.f, 0.1f, "%gs");
 			CVar(NoSpreadBackupInterval, "No spread backup interval", 2.f, NOSAVE | DEBUGVAR | SLIDER_MIN, 2.f, 10.f, 0.1f, "%gs");
-		NAMESPACE_END(Global)
+		NAMESPACE_END(General)
 
 		NAMESPACE_BEGIN(Hitscan)
 			CVarEnum(Hitboxes, VA_LIST("Hitboxes", "Hitscan hitboxes"), 0b000111, DROPDOWN_MULTI, nullptr,
@@ -333,6 +335,7 @@ NAMESPACE_BEGIN(Vars)
 			CVar(AutodetRadius, "Autodet radius", 90.f, SLIDER_CLAMP | SLIDER_PRECISION, 0.f, 100.f, 10.f, "%g%%");
 			CVar(SplashRadius, "Splash radius", 90.f, SLIDER_CLAMP | SLIDER_PRECISION, 0.f, 100.f, 10.f, "%g%%");
 			CVar(AutoRelease, "Auto release", 0.f, SLIDER_CLAMP | SLIDER_PRECISION, 0.f, 100.f, 5.f, "%g%%");
+			CVar(Neckbreak, "Neckbreaker", false);
 
 			CVar(GroundSamples, "Samples", 33, NOSAVE | DEBUGVAR, 3, 66);
 			CVar(GroundStraightFuzzyValue, "Straight fuzzy value", 100.f, NOSAVE | DEBUGVAR | SLIDER_PRECISION, 0.f, 500.f, 25.f);
@@ -380,6 +383,10 @@ NAMESPACE_BEGIN(Vars)
 			CVar(SplashTraceInterval, "Splash trace interval", 10, NOSAVE | DEBUGVAR | SLIDER_MIN, 1, 20);
 			CVar(LobTraceInterval, "Lob trace interval", 20, NOSAVE | DEBUGVAR | SLIDER_MIN, 1, 20);
 			CVar(IntervalRetest, "Interval retest", true, NOSAVE | DEBUGVAR);
+			CVar(SplashDebug1, "Splash debug 1", false, NOSAVE | DEBUGVAR);
+			CVar(SplashDebug2, "Splash debug 2", false, NOSAVE | DEBUGVAR);
+			CVar(SplashDebug3, "Splash debug 3", false, NOSAVE | DEBUGVAR);
+			CVar(SplashDebug5, "Splash debug 5", false, NOSAVE | DEBUGVAR);
 
 			CVar(DeltaCount, "Delta count", 5, NOSAVE | DEBUGVAR, 1, 5);
 			CVarEnum(DeltaMode, "Delta mode", 0, NOSAVE | DEBUGVAR, nullptr,
@@ -719,6 +726,8 @@ NAMESPACE_BEGIN(Vars)
 			CVar(Bunnyhop, "Bunnyhop", false);
 			CVar(EdgeJump, "Edge jump", false);
 			CVar(AutoJumpbug, "Auto jumpbug", false);
+			CVar(AutoEdgebug, "Auto edgebug", false);
+			CVar(PixelSurf, "Pixel surf", false);
 			CVar(BreakJump, "Break jump", false);
 			CVar(AutoRocketJump, "Auto rocket jump", false);
 			CVar(AutoCTap, "Auto ctap", false);
@@ -750,6 +759,12 @@ NAMESPACE_BEGIN(Vars)
 			CVar(AutoF2Ignored, "Auto F2 ignored", false);
 			CVar(AutoF1Priority, "Auto F1 priority", false);
 			CVar(AcceptItemDrops, "Auto accept item drops", false);
+
+			NAMESPACE_BEGIN(KillSay)
+				CVar(Enable, "Killsay", false);
+				CVar(Chance, "Chance", 50, SLIDER_CLAMP, 0, 100);
+				CVar(TeamChat, "Team chat", false);
+			NAMESPACE_END(KillSay)
 		NAMESPACE_END(Automation)
 
 		NAMESPACE_BEGIN(Exploits)
@@ -834,7 +849,7 @@ NAMESPACE_BEGIN(Vars)
 		CVarEnum(Logs, "Logs", 0b0000011, DROPDOWN_MULTI, "Off",
 			VA_LIST("Vote start", "Vote cast", "Class changes", "Damage", "Cheat detection", "Tags", "Aliases", "Resolver"),
 			VoteStart = 1 << 0, VoteCast = 1 << 1, ClassChanges = 1 << 2, Damage = 1 << 3, CheatDetection = 1 << 4, Tags = 1 << 5, Aliases = 1 << 6, Resolver = 1 << 7);
-		Enum(LogTo, Toasts = 1 << 0, Chat = 1 << 1, Party = 1 << 2, Console = 1 << 3, Menu = 1 << 4, Debug = 1 << 5);
+		Enum(LogTo, Toasts = 1 << 0, Chat = 1 << 1, Party = 1 << 2, Console = 1 << 3, Menu = 1 << 4, Debug = 1 << 5, Dev = 1 << 6);
 		CVarEnum(NotificationPosition, "Notification position", 0, VISUAL, nullptr,
 			VA_LIST("Top left", "Top right", "Bottom left", "Bottom right"),
 			TopLeft, TopRight, BottomLeft, BottomRight);
@@ -843,42 +858,42 @@ NAMESPACE_BEGIN(Vars)
 
 		NAMESPACE_BEGIN(VoteStart, Logging)
 			CVarValues(LogTo, "Vote start log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(VoteStart)
 
 		NAMESPACE_BEGIN(VoteCast, Logging)
 			CVarValues(LogTo, "Vote cast log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(VoteCast)
 
 		NAMESPACE_BEGIN(ClassChange, Logging)
 			CVarValues(LogTo, "Class change log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(ClassChange)
 
 		NAMESPACE_BEGIN(Damage, Logging)
 			CVarValues(LogTo, "Damage log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(Damage)
 
 		NAMESPACE_BEGIN(CheatDetection, Logging)
 			CVarValues(LogTo, "Cheat detection log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(CheatDetection)
 
 		NAMESPACE_BEGIN(Tags, Logging)
 			CVarValues(LogTo, "Tags log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(Tags)
 
 		NAMESPACE_BEGIN(Aliases, Logging)
 			CVarValues(LogTo, "Aliases log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(Aliases)
 
 		NAMESPACE_BEGIN(Resolver, Logging)
 			CVarValues(LogTo, "Resolver log to", 0b000001, DROPDOWN_MULTI, nullptr,
-				"Toasts", "Chat", "Party", "Console", "Menu", "Debug");
+				"Toasts", "Chat", "Party", "Console", "Menu", "Debug", "Dev");
 		NAMESPACE_END(Resolver)
 	NAMESPACE_END(Logging)
 

@@ -123,14 +123,14 @@ void CDebug::DrawInfo(CTFPlayer* pLocal, int y)
 	{
 		auto pCmd = !I::EngineClient->IsPlayingDemo() ? G::CurrentUserCmd : I::Input->GetUserCmd(I::ClientState->lastoutgoingcommand);
 		if (pCmd)
-			Info("Local", "command", std::format("tick {} num {}", pCmd->tick_count, pCmd->command_number));
+			Info("", "command", std::format("tick {} num {}", pCmd->tick_count, pCmd->command_number));
 
 		Vec3 vOrigin = pLocal->m_vecOrigin();
-		Info("Local", "origin", std::format("{:.0f}, {:.0f}, {:.0f}", vOrigin.x, vOrigin.y, vOrigin.z));
-		Info("Local", "velocity", std::format("{:.0f}", pLocal->m_vecVelocity().Length()));
-		Info("Local", "tickbase", std::format("{}", pLocal->m_nTickBase()));
-		Info("Local", "choke", std::format("{} ({})", G::Choking, I::ClientState->chokedcommands));
-		Info("Local", "k/d", std::format("{} / {}", pLocal->m_iKills(), pLocal->m_iDeaths()));
+		Info("", "origin", std::format("{:.0f}, {:.0f}, {:.0f}", vOrigin.x, vOrigin.y, vOrigin.z));
+		Info("", "velocity", std::format("{:.0f}", pLocal->m_vecVelocity().Length()));
+		Info("", "tickbase", std::format("{}", pLocal->m_nTickBase()));
+		Info("", "choke", std::format("{} ({})", G::Choking, I::ClientState->chokedcommands));
+		Info("", "k/d", std::format("{} / {}", pLocal->m_iKills(), pLocal->m_iDeaths()));
 	}
 
 	// Drop whatever nothing refreshed: a row is only on screen while its feature is still writing it,

@@ -46,7 +46,6 @@ public:
 	void Store();
 	void CreateMove(CUserCmd* pCmd);
 	void SendLerp();
-	void Draw(CTFPlayer* pLocal);
 	void Reset();
 
 	bool GetRecords(CBaseEntity* pEntity, std::vector<TickRecord*>& vReturn);

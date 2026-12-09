@@ -259,9 +259,9 @@ void CDraw::LineRect(int x, int y, int w, int h, Color_t tColor)
 void CDraw::GradientRect(int x, int y, int w, int h, Color_t tColorTop, Color_t tColorBottom, bool bHorizontal)
 {
 	I::MatSystemSurface->DrawSetColor(tColorTop);
-	I::MatSystemSurface->DrawFilledRectFade(x, y, x + w, y + h, tColorTop.a, tColorBottom.a, bHorizontal);
+	I::MatSystemSurface->DrawFilledRectFade(x, y, x + w, y + h, 255, 255, bHorizontal);
 	I::MatSystemSurface->DrawSetColor(tColorBottom);
-	I::MatSystemSurface->DrawFilledRectFade(x, y, x + w, y + h, tColorTop.a, tColorBottom.a, bHorizontal);
+	I::MatSystemSurface->DrawFilledRectFade(x, y, x + w, y + h, 0, 255, bHorizontal);
 }
 void CDraw::FillRectOutline(int x, int y, int w, int h, Color_t tColor, Color_t tColorOut)
 {

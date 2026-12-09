@@ -1,10 +1,13 @@
-#include "Misc.h"
+﻿#include "Misc.h"
 
 #include "../Backtrack/Backtrack.h"
 #include "../Ticks/Ticks.h"
 #include "../Players/PlayerUtils.h"
 #include "../Aimbot/AutoRocketJump/AutoRocketJump.h"
 #include "../AntiCheatCompatibility/AntiCheatCompatibility.h"
+#include "../../Utils/Timer/Timer.h"
+#include <fstream>
+#include <filesystem>
 
 void CMisc::RunPre(CTFPlayer* pLocal, CUserCmd* pCmd)
 {
@@ -13,6 +16,7 @@ void CMisc::RunPre(CTFPlayer* pLocal, CUserCmd* pCmd)
 	AntiAFK(pLocal, pCmd);
 	InstantRespawnMVM(pLocal);
 	NoisemakerSpam(pLocal);
+
 	if (!pLocal->IsAlive() || pLocal->IsAGhost() || pLocal->m_MoveType() != MOVETYPE_WALK || pLocal->IsSwimming()
 		|| pLocal->IsTaunting() || pLocal->InCond(TF_COND_SHIELD_CHARGE))
 		return;
@@ -447,6 +451,23 @@ void CMisc::Event(IGameEvent* pEvent, uint32_t uHash)
 			return;
 
 		m_bPeekPlaced = false;
+		break;
+	}
+	case FNV1A::Hash32Const("player_death"):
+	{
+		const int iLocalPlayer = I::EngineClient->GetLocalPlayer();
+		const int iAttacker = I::EngineClient->GetPlayerForUserID(pEvent->GetInt("attacker"));
+		const int iVictim = I::EngineClient->GetPlayerForUserID(pEvent->GetInt("userid"));
+
+		if (iAttacker == iLocalPlayer && iAttacker != iVictim)
+		{
+			player_info_t pi;
+			if (I::EngineClient->GetPlayerInfo(iVictim, &pi))
+				m_sLastKilledName = pi.name;
+
+			DoKillSay(iVictim);
+		}
+		break;
 	}
 	}
 }
@@ -611,4 +632,144 @@ void CMisc::LockAchievements()
 		I::SteamUserStats->StoreStats();
 		I::SteamUserStats->RequestCurrentStats();
 	}
+}
+//credits: unibob
+void CMisc::DoKillSay(int iVictim)
+{
+	if (!Vars::Misc::Automation::KillSay::Enable.Value)
+	{
+		//SDK::Output("KillSay", "KillSay disabled in settings", { 255, 0, 0, 255 }, OUTPUT_CONSOLE | OUTPUT_DEBUG);
+		return;
+	}
+
+	// Hardcoded to always send for debugging
+	// const int iChance = std::clamp(Vars::Misc::Automation::KillSay::Chance.Value, 0, 100);
+	// if (!iChance || SDK::RandomInt(1, 100) > iChance)
+	//	return;
+
+	static Timer tReloadTimer{};
+	if (m_vKillSayLines.empty() || tReloadTimer.Run(5.0f))
+	{
+		// Supports tags: {killer}, {victim}, {enemyteam}, {friendlyteam}, {random}, {friend}, {ignored}, {highestscore}, {lastkilled}
+		static const char* szDefaultContent =
+			"1 l0l\n"
+			"{victim} hurensohn sit\n"
+			"{victim} = d0g\n"
+			"hit {victim} in head for 1337\n"
+			"hdf {victim} you lost to jamalgam l0l\n"
+			"{victim} umad dog? hhh\n"
+			"bot_difficulty 1 hhhh\n"
+			"{victim} hows that brute resolver treating you? ubot xaxaxa\n"
+			"{victim} owned by jamalgam ud0g\n"
+			"hdf, {victim}. stop crying hhhhh\n"
+			"{victim} who.ru d0g 1'd by jamalgam laffff\n"
+			"uff ja {victim} slammed by {killer}\n"
+			"{victim} go back to closeting on casual n00bik\n"
+			"n1, how are u losing to jamalgam?\n"
+			"i cant tell if ur cfg is bad or if its just your pasta hack hhhhh\n"
+			"nice cfg dog, usell?\n"
+			"LIFEEEEHAAAACK BITCH! (◣_◢)\n"
+			"[JAMAL] pwned {victim} using dynamic resolver\n"
+			"f10 + enter to enable speedhack btw\n"
+			"quit game now, ur never winning hhhhh\n";
+		LoadLines("killsay.txt", m_vKillSayLines, szDefaultContent);
+	}
+
+	if (m_vKillSayLines.empty())
+	{
+		return;
+	}
+
+	std::string sVictim;
+	player_info_t tVictimInfo;
+	if (I::EngineClient->GetPlayerInfo(iVictim, &tVictimInfo))
+		sVictim = tVictimInfo.name;
+
+	std::string sKiller;
+	player_info_t tKillerInfo;
+	if (I::EngineClient->GetPlayerInfo(I::EngineClient->GetLocalPlayer(), &tKillerInfo))
+		sKiller = tKillerInfo.name;
+
+	const int iIndex = SDK::RandomInt(0, static_cast<int>(m_vKillSayLines.size()) - 1);
+	std::string sLine = ReplaceTags(m_vKillSayLines[iIndex], sKiller, sVictim);
+
+	if (sLine.length() > 150)
+		sLine.resize(150);
+
+	std::string sCommand = Vars::Misc::Automation::KillSay::TeamChat.Value
+		? "say_team " + sLine
+		: "say " + sLine;
+
+	// Debug output to verify it's being called
+	//SDK::Output("KillSay", sCommand.c_str(), { 255, 255, 0, 255 }, OUTPUT_CONSOLE | OUTPUT_DEBUG);
+
+	// Send using ClientCmd_Unrestricted
+	I::EngineClient->ClientCmd_Unrestricted(sCommand.c_str());
+}
+
+bool CMisc::LoadLines(const char* szFileName, std::vector<std::string>& vLines, const char* szDefaultContent)
+{
+	vLines.clear();
+
+	std::string sPath = "tf\\cfg\\" + std::string(szFileName);
+
+	if (!std::filesystem::exists(sPath) && szDefaultContent)
+	{
+		std::ofstream newFile(sPath);
+		if (newFile.good())
+			newFile << szDefaultContent;
+	}
+
+	std::ifstream file(sPath);
+	if (!file.good())
+		return false;
+
+	std::string line;
+	while (std::getline(file, line))
+	{
+		if (line.empty() || line.find("//") == 0)
+			continue;
+
+		vLines.push_back(line);
+	}
+
+	return true;
+}
+
+std::string CMisc::ReplaceTags(std::string sMsg, std::string sKiller, std::string sVictim)
+{
+	auto ReplaceAll = [&](std::string& str, const std::string& from, const std::string& to)
+	{
+		if (from.empty()) return;
+		size_t start_pos = 0;
+		while ((start_pos = str.find(from, start_pos)) != std::string::npos)
+		{
+			str.replace(start_pos, from.length(), to);
+			start_pos += to.length();
+		}
+	};
+
+	if (!sKiller.empty())
+		ReplaceAll(sMsg, "{killer}", sKiller);
+
+	if (!sVictim.empty())
+		ReplaceAll(sMsg, "{victim}", sVictim);
+
+	if (sMsg.find("{enemyteam}") != std::string::npos || sMsg.find("{friendlyteam}") != std::string::npos)
+	{
+		auto pLocal = H::Entities.GetLocal();
+		if (pLocal)
+		{
+			const int iLocalTeam = pLocal->m_iTeamNum();
+			const std::string sFriendlyTeam = iLocalTeam == 2 ? "RED" : "BLU";
+			const std::string sEnemyTeam = iLocalTeam == 2 ? "BLU" : "RED";
+			ReplaceAll(sMsg, "{friendlyteam}", sFriendlyTeam);
+			ReplaceAll(sMsg, "{enemyteam}", sEnemyTeam);
+		}
+	}
+
+	if (!m_sLastKilledName.empty())
+		ReplaceAll(sMsg, "{lastkilled}", m_sLastKilledName);
+
+	return sMsg;
 }

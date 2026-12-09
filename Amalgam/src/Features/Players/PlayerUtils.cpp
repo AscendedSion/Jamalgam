@@ -3,6 +3,11 @@
 #include "../ImGui/Menu/Menu.h"
 #include "../Output/Output.h"
 #include "../../SDK/Definitions/Types.h"
+#include <wininet.h>
+#include <thread>
+#include <regex>
+
+#pragma comment(lib, "wininet.lib")
 
 uint32_t CPlayerlistUtils::GetAccountID(int iIndex)
 {
@@ -474,5 +479,89 @@ void CPlayerlistUtils::Store()
 			H::Entities.GetLevel(uAccountID),
 			H::Entities.GetParty(uAccountID)
 		);
+	}
+}
+
+// Ban checking functions
+void CPlayerlistUtils::CheckPlayerBansAsync(uint32_t uAccountID, const char* sName)
+{
+	std::thread([this, uAccountID, sName]() {
+		CheckPlayerBans(uAccountID, sName);
+	}).detach();
+}
+
+void CPlayerlistUtils::CheckPlayerBans(uint32_t uAccountID, const char* sName)
+{
+	if (!uAccountID)
+		return;
+
+	// Convert account ID to SteamID64
+	uint64_t uSteamID64 = 76561197960265728ULL + uAccountID;
+
+	// Prepare the API URL
+	std::string sURL = std::format("https://api.meow.tf/sourcebans/lookup?steamid={}", uSteamID64);
+
+	// Initialize WinINet
+	HINTERNET hInternet = InternetOpenA("Jamalgam", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+	if (!hInternet)
+		return;
+
+	HINTERNET hConnect = InternetOpenUrlA(hInternet, sURL.c_str(), NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_SECURE, 0);
+	if (!hConnect)
+	{
+		InternetCloseHandle(hInternet);
+		return;
+	}
+
+	// Read the response
+	std::string sResponse;
+	char szBuffer[4096];
+	DWORD dwBytesRead = 0;
+
+	while (InternetReadFile(hConnect, szBuffer, sizeof(szBuffer) - 1, &dwBytesRead) && dwBytesRead > 0)
+	{
+		szBuffer[dwBytesRead] = '\0';
+		sResponse += szBuffer;
+	}
+
+	InternetCloseHandle(hConnect);
+	InternetCloseHandle(hInternet);
+
+	// Parse the JSON response to check for bans
+	// We'll look for non-empty arrays in the results
+	bool bHasBans = false;
+
+	// Check if the response contains any ban entries
+	// The API returns arrays for each community, we check if any are non-empty
+	std::regex reResults("\"results\":\\s*\\{([^\\}]+)\\}");
+	std::regex reArray("\"[^\"]+\":\\s*\\[([^\\]]+)\\]");
+
+	std::smatch match;
+	if (std::regex_search(sResponse, match, reResults))
+	{
+		std::string sResults = match[1].str();
+		auto it = std::sregex_iterator(sResults.begin(), sResults.end(), reArray);
+		auto end = std::sregex_iterator();
+
+		for (auto iter = it; iter != end; ++iter)
+		{
+			std::string sArray = (*iter)[1].str();
+			// Trim whitespace
+			sArray.erase(0, sArray.find_first_not_of(" \t\n\r"));
+			sArray.erase(sArray.find_last_not_of(" \t\n\r") + 1);
+
+			// If the array is not empty, there are bans
+			if (!sArray.empty())
+			{
+				bHasBans = true;
+				break;
+			}
+		}
+	}
+
+	// If bans found, add the cheater tag
+	if (bHasBans)
+	{
+		AddTag(uAccountID, TagToIndex(CHEATER_TAG), true, sName);
 	}
 }

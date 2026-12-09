@@ -1,5 +1,7 @@
 #pragma once
 #include "../../SDK/SDK.h"
+#include <vector>
+#include <string>
 
 class CMisc
 {
@@ -15,6 +17,10 @@ private:
 	void InstantRespawnMVM(CTFPlayer* pLocal);
 	void NoisemakerSpam(CTFPlayer* pLocal);
 
+	void DoKillSay(int iVictim);
+	bool LoadLines(const char* szFileName, std::vector<std::string>& vLines, const char* szDefaultContent = nullptr);
+	std::string ReplaceTags(std::string sMsg, std::string sKiller = "", std::string sVictim = "");
+
 	void CheatsBypass();
 	void WeaponSway();
 
@@ -26,6 +32,11 @@ private:
 
 	bool m_bPeekPlaced = false;
 	Vec3 m_vPeekReturnPos = {};
+
+	std::vector<std::string> m_vKillSayLines;
+	std::string m_sLastKilledName = "";
+	std::string m_sPendingKillSay = "";
+	float m_flKillSayDelay = 0.f;
 
 	//bool bSteamCleared = false;
 

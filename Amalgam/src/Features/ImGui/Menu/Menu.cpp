@@ -20,99 +20,133 @@ void CMenu::DrawMenu()
 
 	if (static bool bSetPosition = false; !bSetPosition)
 	{
-		SetNextWindowPos((GetIO().DisplaySize - ImVec2(H::Draw.Scale(750), H::Draw.Scale(500))) / 2, ImGuiCond_FirstUseEver);
-		SetNextWindowSize({ H::Draw.Scale(750), H::Draw.Scale(500) }, ImGuiCond_FirstUseEver);
+		ImVec2 vDefaultSize = { H::Draw.Scale(908), H::Draw.Scale(502) };
+		SetNextWindowPos((GetIO().DisplaySize - vDefaultSize) / 2, ImGuiCond_FirstUseEver);
+		SetNextWindowSize(vDefaultSize, ImGuiCond_FirstUseEver);
 		bSetPosition = true;
 	}
 
-	PushStyleVar(ImGuiStyleVar_WindowMinSize, { H::Draw.Scale(750), H::Draw.Scale(500) });
+	PushStyleVar(ImGuiStyleVar_WindowMinSize, { H::Draw.Scale(720), H::Draw.Scale(440) });
 	if (Begin("Main", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground))
 	{
 		ImVec2 vWindowSize = GetWindowSize();
 		ImVec2 vDrawPos = GetDrawPos();
 		auto pDrawList = GetWindowDrawList();
-		float flSize = H::Draw.Scale(140);
-		float flInset = H::Draw.Scale();
-		float flOffset = 0.f;
+
+		const float flBarH = H::Draw.Scale(30);
+		const float flSubBarH = H::Draw.Scale(22);
+		const float flBorder = H::Draw.Scale();
 
 		Bind_t tBind;
 		if (!F::Binds.GetBind(CurrentBind, &tBind))
 			CurrentBind = DEFAULT_BIND;
 
+		// window + top bar background
+		pDrawList->AddRectFilled(vDrawPos, vDrawPos + vWindowSize, F::Render.Background0, 0.f);
+		pDrawList->AddRectFilled(vDrawPos, vDrawPos + ImVec2(vWindowSize.x, flBarH), F::Render.Background1, 0.f);
+
+		static int iTab = 0, iAimbotTab = 0, iVisualsTab = 0, iLogsTab = 0, iSettingsTab = 0;
+		static const std::vector<std::vector<const char*>> vSubTabs = {
+			{ "General", "Draw" },
+			{},
+			{ "Esp", "Misc##", "GUI" },
+			{},
+			{ "Players", "Settings##", "Output" },
+			{ "Config", "Binds", "Materials", "Misc##" }
+		};
+		static int* pSubVars[] = { &iAimbotTab, nullptr, &iVisualsTab, nullptr, &iLogsTab, &iSettingsTab };
+
+		// top navigation
+		PushFont(F::Render.FontBold);
+		FTabs(
+			{ "Aimbot", "HvH", "Visuals", "Misc", "Logs", "Settings" },
+			{ &iTab },
+			{ H::Draw.Scale(12), H::Draw.Scale(25) },
+			{ H::Draw.Scale(8), H::Draw.Scale(2) },
+			FTabsEnum::Horizontal | FTabsEnum::AlignLeft | FTabsEnum::BarBottom | FTabsEnum::Fit,
+			{}, { H::Draw.Scale(6), 0 }, {}, {}, {}, H::Draw.Scale(3), 2.f
+		);
+		PopFont();
+		float flTabsRight = H::Draw.Scale(8);
+		for (auto sTab : { "Aimbot", "HvH", "Visuals", "Misc", "Logs", "Settings" })
+			flTabsRight += FCalcTextSize(sTab, F::Render.FontBold).x + H::Draw.Scale(12);
+
+		bool bHasSubTabs = iTab >= 0 && iTab < int(vSubTabs.size()) && !vSubTabs[iTab].empty() && pSubVars[iTab];
+		float flSubBarHActual = bHasSubTabs ? flSubBarH : 0.f;
+
+		if (bHasSubTabs)
+		{
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flBarH), vDrawPos + ImVec2(vWindowSize.x, flBarH + flSubBarHActual), F::Render.Background0p5, 0.f);
+			PushFont(F::Render.FontRegular);
+			FTabs(
+				vSubTabs[iTab], pSubVars[iTab],
+				{ H::Draw.Scale(10), H::Draw.Scale(18) },
+				{ H::Draw.Scale(10), flBarH + H::Draw.Scale(2) },
+				FTabsEnum::Horizontal | FTabsEnum::AlignLeft | FTabsEnum::BarBottom | FTabsEnum::Fit,
+				{}, { H::Draw.Scale(6), 0 }, {}, {}, {}, H::Draw.Scale(3), 2.f
+			);
+			PopFont();
+		}
+
+		float flContentY = flBarH + flSubBarHActual;
+
+		// separators
+		pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flBarH - flBorder), vDrawPos + ImVec2(vWindowSize.x, flBarH), F::Render.Background2, 0.f);
+		if (bHasSubTabs)
+			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flContentY - flBorder), vDrawPos + ImVec2(vWindowSize.x, flContentY), F::Render.Background2, 0.f);
+
+		// watermark
+		std::string sTitle = TruncateText(Vars::Menu::CheatTitle.Value, H::Draw.Scale(180), F::Render.FontBold);
+		float flTitleW = FCalcTextSize(sTitle.c_str(), F::Render.FontBold).x;
+		float flSearchW = H::Draw.Scale(130);
+		float flSearchX = vWindowSize.x - flTitleW - flSearchW - H::Draw.Scale(26);
+		float flSearchY = (flBarH - H::Draw.Scale(19)) * 0.5f;
+
+		static std::string sSearch = "";
+		SetCursorPos({ flSearchX, flSearchY });
+		FInputText("Search", sSearch, flSearchW, ImGuiInputTextFlags_None, nullptr, { H::Draw.Scale(5), H::Draw.Scale(2) });
+		ImVec2 vSearchMin = GetItemRectMin(), vSearchMax = GetItemRectMax();
+		if (sSearch.empty())
+		{
+			SetCursorPos({ vSearchMax.x - H::Draw.Scale(19), vSearchMin.y + (vSearchMax.y - vSearchMin.y - H::Draw.Scale(16)) * 0.5f });
+			IconImage(ICON_MD_SEARCH, F::Render.Inactive.Value);
+		}
+		bool bSearch = !sSearch.empty();
+
 		if (CurrentBind != DEFAULT_BIND) // bind
 		{
-			flOffset = H::Draw.Scale(60);
-			pDrawList->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flSize - flInset, flOffset - flInset), F::Render.Background0, H::Draw.Scale(0));
-			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flOffset - flInset), vDrawPos + ImVec2(flSize - flInset, flOffset), F::Render.Background2);
-			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flOffset), vDrawPos + ImVec2(flSize - flInset, vWindowSize.y), F::Render.Background0, H::Draw.Scale(0));
+			float flCancelSize = H::Draw.Scale(18);
+			std::string sBindText = std::format("Editing bind: {}", tBind.m_sName);
+			float flMaxBindW = std::max(0.f, flSearchX - flTabsRight - H::Draw.Scale(24));
+			sBindText = TruncateText(sBindText, flMaxBindW, F::Render.FontRegular);
+			if (flMaxBindW > H::Draw.Scale(20))
+			{
+				SetCursorPos({ flTabsRight + H::Draw.Scale(14), (flBarH - FCalcTextSize(sBindText.c_str(), F::Render.FontRegular).y) * 0.5f });
+				PushStyleColor(ImGuiCol_Text, F::Render.Accent.Value);
+				FText(sBindText.c_str(), {}, 0, F::Render.FontRegular);
+				PopStyleColor();
+			}
 
-			SetCursorPos({ H::Draw.Scale(12), H::Draw.Scale(11) });
-			FText("Editing bind", {}, 0, F::Render.FontRegular);
-			SetCursorPos({ H::Draw.Scale(12), H::Draw.Scale(35) });
-			PushStyleColor(ImGuiCol_Text, F::Render.Accent.Value);
-			FText(TruncateText(tBind.m_sName, flSize - H::Draw.Scale(28)).c_str(), {}, 0, F::Render.FontRegular);
-			PopStyleColor();
-
-			SetCursorPos({ flSize - H::Draw.Scale(31), H::Draw.Scale(6) });
-			if (IconButton(ICON_MD_CANCEL))
+			SetCursorPos({ vWindowSize.x - flCancelSize - H::Draw.Scale(8), (flBarH - flCancelSize) * 0.5f });
+			if (IconButton(ICON_MD_CANCEL, flCancelSize))
 				CurrentBind = DEFAULT_BIND;
 		}
 		else if (!Vars::Menu::CheatTitle.Value.empty()) // title
 		{
-			flOffset = H::Draw.Scale(31);
-			pDrawList->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flSize - flInset, flOffset - flInset), F::Render.Background0, H::Draw.Scale(0));
-			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flOffset - flInset), vDrawPos + ImVec2(flSize - flInset, flOffset), F::Render.Background2);
-			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flOffset), vDrawPos + ImVec2(flSize - flInset, vWindowSize.y), F::Render.Background0, H::Draw.Scale(0));
-
-			SetCursorPos({ H::Draw.Scale(12), H::Draw.Scale(11) });
+			SetCursorPos({ vWindowSize.x - flTitleW - H::Draw.Scale(10), (flBarH - FCalcTextSize(sTitle.c_str(), F::Render.FontBold).y) * 0.5f });
 			PushStyleColor(ImGuiCol_Text, F::Render.Accent.Value);
-			FText(TruncateText("Jamalgam", flSize - H::Draw.Scale(28), F::Render.FontBold).c_str(), {}, 0, F::Render.FontBold);
+			FText(sTitle.c_str(), {}, 0, F::Render.FontBold);
 			PopStyleColor();
 		}
-		else
-			pDrawList->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flSize - flInset, vWindowSize.y), F::Render.Background0, H::Draw.Scale(0));
 
-		pDrawList->PushClipRect({ 0, 0 }, { GetIO().DisplaySize.x, GetIO().DisplaySize.y }, false);
-		RenderTwoToneBackground(flSize, {}, F::Render.Background1, F::Render.Background2, 0.f, false);
-		pDrawList->PopClipRect();
-
-		static int iTab = 0, iAimbotTab = 0, iVisualsTab = 0, iLogsTab = 0, iSettingsTab = 0;
-		PushFont(F::Render.FontBold);
-		FTabs(
-			{
-				{ "Aimbot", "General", "Draw" },
-				{ "HvH" },
-				{ "Visuals", "Esp", "Misc##", "Ui" },
-				{ "Misc" },
-				{ "Logs", "Players", "Settings##", "Output" },
-				{ "Settings", "Config", "Binds", "Materials", "Misc##" }
-			},
-			{ &iTab, &iAimbotTab, nullptr, &iVisualsTab, nullptr, &iLogsTab, &iSettingsTab },
-			{ flSize - H::Draw.Scale(16), H::Draw.Scale(36) },
-			{ H::Draw.Scale(8), H::Draw.Scale(8) + flOffset },
-			FTabsEnum::Vertical | FTabsEnum::HorizontalIcons | FTabsEnum::AlignLeft | FTabsEnum::BarLeft,
-			{ { ICON_MD_PERSON }, { ICON_MD_BOLT }, { ICON_MD_VISIBILITY }, { ICON_MD_ARTICLE }, { ICON_MD_IMPORT_CONTACTS }, { ICON_MD_SETTINGS } },
-			{ H::Draw.Scale(10), 0 }, {},
-			{}, { H::Draw.Scale(22), 0 }
-		);
-		PopFont();
-
-		static std::string sSearch = "";
-		SetCursorPos({ H::Draw.Scale(8), vWindowSize.y - H::Draw.Scale(37) });
-		FInputText("Search...", sSearch, H::Draw.Scale(123), ImGuiInputTextFlags_None);
-		bool bSearch = /*IsItemFocused() ||*/ !sSearch.empty();
-		if (!bSearch || FCalcTextSize(sSearch.c_str()).x < 86.f)
-		{
-			SetCursorPos({ H::Draw.Scale(109), vWindowSize.y - H::Draw.Scale(31) });
-			IconImage(ICON_MD_SEARCH);
-		}
-		if (bSearch && IsMouseReleased(ImGuiMouseButton_Left) && IsMouseWithin(vDrawPos.x, vDrawPos.y, H::Draw.Scale(140), vWindowSize.y - H::Draw.Scale(45)))
+		if (bSearch && IsMouseReleased(ImGuiMouseButton_Left) && IsMouseWithin(vDrawPos.x, vDrawPos.y, vWindowSize.x, flContentY)
+			&& !IsMouseWithin(vSearchMin.x, vSearchMin.y, vSearchMax.x - vSearchMin.x, vSearchMax.y - vSearchMin.y))
 			sSearch = "";
 
-		SetCursorPos({ flSize, 0 });
+		SetCursorPos({ 0, flContentY });
 		PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
 		PushStyleVar(ImGuiStyleVar_WindowPadding, { H::Draw.Scale(8), H::Draw.Scale(8) });
-		if (BeginChild("Page", { vWindowSize.x - flSize, vWindowSize.y }, ImGuiChildFlags_AlwaysUseWindowPadding))
+		if (BeginChild("Page", { vWindowSize.x, vWindowSize.y - flContentY }, ImGuiChildFlags_AlwaysUseWindowPadding))
 		{
 			if (!bSearch)
 			{
@@ -130,6 +164,9 @@ void CMenu::DrawMenu()
 				MenuSearch(sSearch);
 		} EndChild();
 		PopStyleVar(2);
+
+		// outer border
+		pDrawList->AddRect(vDrawPos + ImVec2(0.5f, 0.5f), vDrawPos + vWindowSize - ImVec2(0.5f, 0.5f), F::Render.Background2, 0.f, 0, H::Draw.Scale());
 
 		End();
 	}
@@ -175,6 +212,7 @@ void CMenu::MenuAimbot(int iTab)
 					FToggle(Vars::Aimbot::General::FOVCircle, FToggleEnum::Right);
 					FToggle(Vars::Aimbot::General::LeadAndRestrict, FToggleEnum::Left);
 					FToggle(Vars::Aimbot::General::NoSpread, FToggleEnum::Right);
+					FToggle(Vars::Aimbot::General::NoSpreadRollAngles, FToggleEnum::Left);
 				} EndSection();
 				if (Vars::Debug::Options.Value)
 				{
@@ -303,6 +341,7 @@ void CMenu::MenuAimbot(int iTab)
 						FSlider(Vars::Aimbot::Projectile::AutoRelease);
 					}
 					PopTransparent();
+					FToggle(Vars::Aimbot::Projectile::Neckbreak);
 				} EndSection();
 				if (Vars::Debug::Options.Value)
 				{
@@ -449,25 +488,23 @@ void CMenu::MenuAimbot(int iTab)
 				} EndSection();
 				if (Section("Hitbox"))
 				{
-					FDropdown(Vars::Visuals::Hitbox::BonesEnabled, FDropdownEnum::None, -20);
-					FColorPicker(Vars::Colors::TargetHitboxEdgeIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(30) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::TargetHitboxEdge, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::BoneHitboxEdgeIgnoreZ, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::BoneHitboxEdge, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::TargetHitboxFaceIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(30) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::TargetHitboxFace, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::BoneHitboxFaceIgnoreZ, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					FColorPicker(Vars::Colors::BoneHitboxFace, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-10) }, { H::Draw.Scale(10), H::Draw.Scale(10) });
-					SameLine(); DebugDummy({ 2, H::Draw.Scale(48) });
+					FDropdown(Vars::Visuals::Hitbox::BonesEnabled, FDropdownEnum::None);
+					FDropdown(Vars::Visuals::Hitbox::BoundsEnabled, FDropdownEnum::None);
 
-					FDropdown(Vars::Visuals::Hitbox::BoundsEnabled, FDropdownEnum::None, -20);
-					FColorPicker(Vars::Colors::BoundHitboxEdgeIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::BoundHitboxEdge, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::BoundHitboxFaceIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, {H::Draw.Scale(10), H::Draw.Scale(20)});
-					FColorPicker(Vars::Colors::BoundHitboxFace, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
+					FColorPicker(Vars::Colors::TargetHitboxEdgeIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::TargetHitboxEdge, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::BoneHitboxEdgeIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::BoneHitboxEdge, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::TargetHitboxFaceIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::TargetHitboxFace, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::BoneHitboxFaceIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::BoneHitboxFace, FColorPickerEnum::Right);
 
-					FSlider(Vars::Visuals::Hitbox::DrawDuration);
+					FColorPicker(Vars::Colors::BoundHitboxEdgeIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::BoundHitboxEdge, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::BoundHitboxFaceIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::BoundHitboxFace, FColorPickerEnum::Right);
+
 				} EndSection();
 			}
 			/* Column 2 */
@@ -475,34 +512,29 @@ void CMenu::MenuAimbot(int iTab)
 			{
 				if (Section("Prediction"))
 				{
-					FDropdown(Vars::Visuals::Prediction::PlayerPath, FDropdownEnum::Left, -10);
-					FColorPicker(Vars::Colors::PlayerPathIgnoreZ, FColorPickerEnum::SameLine);
-					FColorPicker(Vars::Colors::PlayerPath, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
-					FDropdown(Vars::Visuals::Prediction::ProjectilePath, FDropdownEnum::Right, -10);
-					FColorPicker(Vars::Colors::ProjectilePathIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::ProjectilePath, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
+					FDropdown(Vars::Visuals::Prediction::PlayerPath, FDropdownEnum::None);
+					FDropdown(Vars::Visuals::Prediction::ProjectilePath, FDropdownEnum::None);
+					FColorPicker(Vars::Colors::PlayerPathIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::PlayerPath, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::ProjectilePathIgnoreZ, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::ProjectilePath, FColorPickerEnum::Right);
 					FToggle(Vars::Visuals::Prediction::SwingLines);
 					FSlider(Vars::Visuals::Prediction::PlayerDrawDuration, FSliderEnum::Left, !Vars::Visuals::Prediction::PlayerDrawDuration[DEFAULT_BIND] ? "timed" : "%g");
 					FSlider(Vars::Visuals::Prediction::ProjectileDrawDuration, FSliderEnum::Right, !Vars::Visuals::Prediction::ProjectileDrawDuration[DEFAULT_BIND] ? "timed" : "%g");
 				} EndSection();
 				if (Section("Simulation"))
 				{
-					FDropdown(Vars::Visuals::Simulation::TrajectoryPath, FDropdownEnum::Left, -10);
-					FColorPicker(Vars::Colors::TrajectoryPathIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::TrajectoryPath, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
-					FDropdown(Vars::Visuals::Simulation::ShotPath, FDropdownEnum::Right, -10);
-					FColorPicker(Vars::Colors::ShotPathIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::ShotPath, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
-					FDropdown(Vars::Visuals::Simulation::SplashRadius, FDropdownEnum::None, -10);
-					FColorPicker(Vars::Colors::SplashRadiusIgnoreZ, FColorPickerEnum::SameLine, { 0, H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					FColorPicker(Vars::Colors::SplashRadius, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(-20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
-					SameLine(); DebugDummy({ 0, H::Draw.Scale(48) });
-					FToggle(Vars::Visuals::Simulation::ProjectileCamera, FToggleEnum::Left);
-					FToggle(Vars::Visuals::Simulation::Box, FToggleEnum::Right);
+					FDropdown(Vars::Visuals::Simulation::TrajectoryPath, FDropdownEnum::Left);
+					FDropdown(Vars::Visuals::Simulation::ShotPath, FDropdownEnum::Right);
+					FDropdown(Vars::Visuals::Simulation::SplashRadius, FDropdownEnum::Left);
+					FToggle(Vars::Visuals::Simulation::ProjectileCamera, FToggleEnum::Right);
+					FToggle(Vars::Visuals::Simulation::Box, FToggleEnum::Left);
+					FColorPicker(Vars::Colors::TrajectoryPathIgnoreZ, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::TrajectoryPath, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::ShotPathIgnoreZ, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::ShotPath, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::SplashRadiusIgnoreZ, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::SplashRadius, FColorPickerEnum::Left);
 				} EndSection();
 				if (Vars::Debug::Options.Value)
 				{
@@ -512,8 +544,8 @@ void CMenu::MenuAimbot(int iTab)
 						if (FPopupButton("Extra", { 0, -5 }, -8))
 						{
 							FDropdown(Vars::Visuals::Prediction::RealPath, FDropdownEnum::None, -10);
-							FColorPicker(Vars::Colors::RealPath, FColorPickerEnum::SameLine, {}, { H::Draw.Scale(10), H::Draw.Scale(20) });
-							FColorPicker(Vars::Colors::RealPathIgnoreZ, FColorPickerEnum::SameLine, { H::Draw.Scale(-10), H::Draw.Scale(20) }, { H::Draw.Scale(10), H::Draw.Scale(20) });
+							FColorPicker(Vars::Colors::RealPath, FColorPickerEnum::Left);
+							FColorPicker(Vars::Colors::RealPathIgnoreZ, FColorPickerEnum::Right);
 
 							FSlider(Vars::Visuals::Path::SeparatorSpacing, FSliderEnum::Left);
 							FSlider(Vars::Visuals::Path::SeparatorLength, FSliderEnum::Right);
@@ -855,15 +887,15 @@ void CMenu::MenuVisuals(int iTab)
 				ImColor tColor = ColorByteToFloat(tGroup.m_tColor.Lerp(Vars::Menu::Theme::Background.Value, 0.5f, LerpEnum::NoAlpha));
 				ImVec2 vDrawPos = GetDrawPos() + vOriginalPos;
 				if (iCurrentGroup != iGroup)
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(4));
+					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(0));
 				else
 				{
 					ImColor tColor2 = { tColor.Value.x * 1.1f, tColor.Value.y * 1.1f, tColor.Value.z * 1.1f, tColor.Value.w };
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor2, H::Draw.Scale(4));
+					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor2, H::Draw.Scale(0));
 
 					tColor2 = ColorByteToFloat(tGroup.m_tColor.Lerp(Vars::Menu::Theme::Background.Value, 0.25f, LerpEnum::NoAlpha));
 					float flInset = H::Draw.Scale(0.5f) - 0.5f;
-					GetWindowDrawList()->AddRect(vDrawPos + ImVec2(flInset, flInset), vDrawPos + ImVec2(flWidth - flInset, flHeight - flInset), tColor2, H::Draw.Scale(4), ImDrawFlags_None, H::Draw.Scale());
+					GetWindowDrawList()->AddRect(vDrawPos + ImVec2(flInset, flInset), vDrawPos + ImVec2(flWidth - flInset, flHeight - flInset), F::Render.Background2, H::Draw.Scale(0), ImDrawFlags_None, H::Draw.Scale(1));
 				}
 
 				// text + icons
@@ -1111,7 +1143,7 @@ void CMenu::MenuVisuals(int iTab)
 				{
 					FDropdown(Vars::Visuals::UI::StreamerMode, FDropdownEnum::Left);
 					FDropdown(Vars::Visuals::UI::ChatTags, FDropdownEnum::Right, -10);
-					FColorPicker(Vars::Colors::Local, FColorPickerEnum::SameLine, {}, { H::Draw.Scale(10), H::Draw.Scale(40) });
+					FColorPicker(Vars::Colors::Local, FColorPickerEnum::SameLine, {}, { H::Draw.Scale(5), H::Draw.Scale(17) });
 					PushTransparent(!Vars::Visuals::UI::FieldOfView.Value);
 					{
 						FSlider(Vars::Visuals::UI::FieldOfView);
@@ -1122,13 +1154,11 @@ void CMenu::MenuVisuals(int iTab)
 						FSlider(Vars::Visuals::UI::ZoomFieldOfView);
 					}
 					PopTransparent();
-					/*
 					PushTransparent(!Vars::Visuals::UI::AspectRatio.Value);
 					{
 						FSlider(Vars::Visuals::UI::AspectRatio);
 					}
 					PopTransparent();
-					*/
 					FToggle(Vars::Visuals::UI::RevealScoreboard, FToggleEnum::Left);
 					FToggle(Vars::Visuals::UI::ScoreboardUtility, FToggleEnum::Right);
 					FToggle(Vars::Visuals::UI::ScoreboardColors, FToggleEnum::Left);
@@ -1250,7 +1280,7 @@ void CMenu::MenuVisuals(int iTab)
 		}
 		break;
 	}
-	// Menu
+	// GUI
 	case 2:
 	{
 		if (BeginTable("MenuTable", 2))
@@ -1265,8 +1295,6 @@ void CMenu::MenuVisuals(int iTab)
 					FColorPicker(Vars::Menu::Theme::Active, FColorPickerEnum::Left);
 					FColorPicker(Vars::Menu::Theme::Inactive, FColorPickerEnum::Right);
 
-					FSDropdown(Vars::Menu::CheatTitle, FDropdownEnum::Left);
-					FSDropdown(Vars::Menu::CheatTag, FDropdownEnum::Right);
 					FKeybind(Vars::Menu::PrimaryKey, FButtonEnum::Left, { Vars::Menu::SecondaryKey[DEFAULT_BIND], VK_LBUTTON, VK_RBUTTON });
 					FKeybind(Vars::Menu::SecondaryKey, FButtonEnum::Right | FButtonEnum::SameLine, { Vars::Menu::PrimaryKey[DEFAULT_BIND], VK_LBUTTON, VK_RBUTTON });
 				} EndSection();
@@ -1282,27 +1310,18 @@ void CMenu::MenuVisuals(int iTab)
 					if (FToggle(Vars::Menu::CheapText))
 						H::Fonts.Reload();
 				} EndSection();
-				if (Vars::Debug::Options.Value)
-				{
-					if (Section("##Debug"))
-					{
-						FText("Debug", { 5, 5 });
-						if (FPopupButton("Debug", { 0, -5 }))
-						{
-							FColorPicker(Vars::Colors::IndicatorGood, FColorPickerEnum::Left);
-							FColorPicker(Vars::Colors::IndicatorTextGood, FColorPickerEnum::Right);
-							FColorPicker(Vars::Colors::IndicatorBad, FColorPickerEnum::Left);
-							FColorPicker(Vars::Colors::IndicatorTextBad, FColorPickerEnum::Right);
-							FColorPicker(Vars::Colors::IndicatorMid, FColorPickerEnum::Left);
-							FColorPicker(Vars::Colors::IndicatorTextMid, FColorPickerEnum::Right);
-							FColorPicker(Vars::Colors::IndicatorMisc, FColorPickerEnum::Left);
-							FColorPicker(Vars::Colors::IndicatorTextMisc, FColorPickerEnum::Right);
 
-							EndPopup();
-						}
-					}
-					EndSection();
-				}
+			    if (Section("Colors"))
+				{
+					FColorPicker(Vars::Colors::IndicatorGood, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::IndicatorTextGood, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::IndicatorBad, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::IndicatorTextBad, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::IndicatorMid, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::IndicatorTextMid, FColorPickerEnum::Right);
+					FColorPicker(Vars::Colors::IndicatorMisc, FColorPickerEnum::Left);
+					FColorPicker(Vars::Colors::IndicatorTextMisc, FColorPickerEnum::Right);
+				} EndSection();
 			}
 			EndTable();
 		}
@@ -1377,6 +1396,10 @@ void CMenu::MenuMisc(int iTab)
 					FToggle(Vars::Misc::Automation::AutoF2Ignored, FToggleEnum::Left);
 					FToggle(Vars::Misc::Automation::AutoF1Priority, FToggleEnum::Right);
 					FToggle(Vars::Misc::Automation::AcceptItemDrops);
+					Separator();
+					FToggle(Vars::Misc::Automation::KillSay::Enable, FToggleEnum::Left);
+					FToggle(Vars::Misc::Automation::KillSay::TeamChat, FToggleEnum::Right);
+					FSlider(Vars::Misc::Automation::KillSay::Chance);
 				} EndSection();
 				if (Section("Mann vs. Machine", 8))
 				{
@@ -1488,8 +1511,8 @@ void CMenu::MenuLogs(int iTab)
 					float flHeight = H::Draw.Scale(28);
 					ImColor tColor = ColorByteToFloat(fGetTeamColor(tPlayer.m_iTeam, tPlayer.m_bAlive));
 					ImVec2 vDrawPos = GetDrawPos() + vOriginalPos;
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(4));
-
+					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(0));
+					GetWindowDrawList()->AddRect(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), F::Render.Background2, H::Draw.Scale(0), ImDrawFlags_None, H::Draw.Scale(1));
 					// tag bar
 					bool bPopup = false;
 					bool bIcon = tPlayer.m_bLocal || F::Spectate.GetTarget(true) == tPlayer.m_iUserID || tPlayer.m_bFriend || tPlayer.m_bParty;
@@ -1916,15 +1939,15 @@ void CMenu::MenuLogs(int iTab)
 				ImColor tColor = ColorByteToFloat(_tTag.m_tColor.Lerp(Vars::Menu::Theme::Background.Value, 0.5f, LerpEnum::NoAlpha));
 				ImVec2 vDrawPos = GetDrawPos() + vOriginalPos;
 				if (iID != _iID)
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(4));
+					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor, H::Draw.Scale(0));
 				else
 				{
 					ImColor tColor2 = { tColor.Value.x * 1.1f, tColor.Value.y * 1.1f, tColor.Value.z * 1.1f, tColor.Value.w };
-					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor2, H::Draw.Scale(4));
+					GetWindowDrawList()->AddRectFilled(vDrawPos, vDrawPos + ImVec2(flWidth, flHeight), tColor2, H::Draw.Scale(0));
 
 					tColor2 = ColorByteToFloat(_tTag.m_tColor.Lerp(Vars::Menu::Theme::Background.Value, 0.25f, LerpEnum::NoAlpha));
 					float flInset = H::Draw.Scale(0.5f) - 0.5f;
-					GetWindowDrawList()->AddRect(vDrawPos + ImVec2(flInset, flInset), vDrawPos + ImVec2(flWidth - flInset, flHeight - flInset), tColor2, H::Draw.Scale(4), ImDrawFlags_None, H::Draw.Scale());
+					GetWindowDrawList()->AddRect(vDrawPos + ImVec2(flInset, flInset), vDrawPos + ImVec2(flWidth - flInset, flHeight - flInset), tColor2, H::Draw.Scale(0), ImDrawFlags_None, H::Draw.Scale(1));
 				}
 
 				// text
@@ -3804,9 +3827,7 @@ void CMenu::AddDraggable(const char* sLabel, ConfigVar<DragBox_t>& tVar, bool bS
 		SetNextWindowPos({ float(tDragBox.x - vSize.x / 2), float(tDragBox.y) }, ImGuiCond_Always);
 
 	PushStyleColor(ImGuiCol_WindowBg, {});
-	PushStyleColor(ImGuiCol_Border, F::Render.Active.Value);
-	PushStyleVar(ImGuiStyleVar_WindowRounding, H::Draw.Scale(3));
-	PushStyleVar(ImGuiStyleVar_WindowBorderSize, H::Draw.Scale(1));
+	PushStyleColor(ImGuiCol_Border, {});
 	PushStyleVar(ImGuiStyleVar_WindowMinSize, vSize);
 	if (Begin(sLabel, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings))
 	{
@@ -3824,7 +3845,7 @@ void CMenu::AddDraggable(const char* sLabel, ConfigVar<DragBox_t>& tVar, bool bS
 
 		End();
 	}
-	PopStyleVar(3);
+	PopStyleVar();
 	PopStyleColor(2);
 }
 
@@ -4034,15 +4055,15 @@ void CMenu::DrawBinds()
 		if (m_bIsOpen)
 			FSet(Vars::Menu::BindsDisplay, tDragBox);
 
-		ImU32 uHeaderBg = ImGui::GetColorU32(ImVec4(0.16f, 0.16f, 0.16f, 0.92f));
-		ImU32 uBorderCol = ImGui::GetColorU32(ImVec4(0.28f, 0.28f, 0.28f, 0.80f));
+		ImU32 uHeaderBg = ImGui::GetColorU32(F::Render.Background1.Value);
+		ImU32 uBorderCol = ImGui::GetColorU32(F::Render.Background2.Value);
 		pDrawList->AddRectFilled(vWindowPos, { vWindowPos.x + flWidth, vWindowPos.y + flHeaderHeight }, uHeaderBg, H::Draw.Scale(2.0f), ImDrawFlags_RoundCornersTop);
 		pDrawList->AddRect(vWindowPos, { vWindowPos.x + flWidth, vWindowPos.y + flHeight }, uBorderCol, H::Draw.Scale(2.0f));
 		pDrawList->AddLine({ vWindowPos.x, vWindowPos.y + flHeaderHeight }, { vWindowPos.x + flWidth, vWindowPos.y + flHeaderHeight }, uBorderCol, 1.0f);
 
 		PushFont(F::Render.FontRegular);
 		float flCenteredTitleX = (flWidth - FCalcTextSize(szTitle).x) * 0.5f;
-		float flCenteredTitleY = (flHeaderHeight - FCalcTextSize(szTitle).y) * 0.5f + 2;
+		float flCenteredTitleY = (flHeaderHeight - FCalcTextSize(szTitle).y) * 0.5f;
 		SetCursorPos({ flCenteredTitleX, flCenteredTitleY });
 		PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.88f, 0.88f, 0.95f));
 		FText(szTitle);
@@ -4165,17 +4186,16 @@ void CMenu::Render()
 	}
 	if (U::KeyHandler.Pressed(Vars::Menu::PrimaryKey.Value) || U::KeyHandler.Pressed(Vars::Menu::SecondaryKey.Value))
 		I::MatSystemSurface->SetCursorAlwaysVisible(m_bIsOpen = !m_bIsOpen);
-
+	
 	PushFont(F::Render.FontRegular);
 	if (m_bIsOpen)
 	{
 		ManageVars();
 		DrawMenu();
 
-		AddDraggable("Ticks", Vars::Menu::TicksDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Ticks);
+		AddDraggable("Watermark", Vars::Menu::WatermarkDisplay, true, { H::Draw.Scale(140), H::Draw.Scale(130) });
 		AddDraggable("Crit hack", Vars::Menu::CritsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::CritHack);
 		AddDraggable("Spectators", Vars::Menu::SpectatorsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Spectators);
-		AddDraggable("Ping", Vars::Menu::PingDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Ping);
 		AddDraggable("Conditions", Vars::Menu::ConditionsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Conditions);
 		AddDraggable("Seed prediction", Vars::Menu::SeedPredictionDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::SeedPrediction);
 		AddResizableDraggable("Camera", Vars::Visuals::Simulation::ProjectileWindow, FGet(Vars::Visuals::Simulation::ProjectileCamera), OptionalConstraints);

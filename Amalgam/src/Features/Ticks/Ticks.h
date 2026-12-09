@@ -25,7 +25,6 @@ private:
 public:
 	void Move(float accumulated_extra_samples, bool bFinalTick);
 	void CreateMove(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserCmd* pCmd, bool* pSendPacket);
-	void Draw(CTFPlayer* pLocal);
 	void Reset();
 
 	void Start(CTFPlayer* pLocal, CUserCmd* pCmd);

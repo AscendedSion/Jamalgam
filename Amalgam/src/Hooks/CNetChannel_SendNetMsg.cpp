@@ -4,6 +4,7 @@
 #include "../Features/Backtrack/Backtrack.h"
 #include "../Features/Misc/Misc.h"
 #include "../Features/AntiCheatCompatibility/AntiCheatCompatibility.h"
+#include "../Features/NoSpread/NoSpreadHitscan/NoSpreadHitscan.h"
 
 MAKE_SIGNATURE(CNetChannel_SendNetMsg, "engine.dll", "48 89 5C 24 ? 48 89 74 24 ? 48 89 7C 24 ? 41 56 48 83 EC ? 48 8B F1 45 0F B6 F1", 0x0);
 
@@ -79,6 +80,20 @@ MAKE_HOOK(CNetChannel_SendNetMsg, S::CNetChannel_SendNetMsg(), bool,
 			int nLastOutGoingCommand = I::ClientState->lastoutgoingcommand;
 			int nChokedCommands = I::ClientState->chokedcommands;
 			int nNextCommandNr = nLastOutGoingCommand + nChokedCommands + 1;
+
+			// Track packet for nospread
+			if (Vars::Aimbot::General::NoSpread.Value)
+			{
+				sent_packet_t& packet = g_nospread_sent_packets[g_nospread_sent_next];
+				packet.m_sequence = pNetChan->m_nOutSequenceNr;
+				packet.m_command = nNextCommandNr;
+				packet.m_time = SDK::PlatFloatTime();
+				packet.m_movement = (nChokedCommands > 0 || G::CurrentUserCmd != nullptr);
+				packet.m_acked = false;
+				g_nospread_sent_next = (g_nospread_sent_next + 1) % 256;
+				g_nospread_last_sequence = pNetChan->m_nOutSequenceNr;
+				g_nospread_last_command = std::max(g_nospread_last_command, nNextCommandNr);
+			}
 
 			byte data[4000];
 			pMsg->m_DataOut.StartWriting(data, sizeof(data));

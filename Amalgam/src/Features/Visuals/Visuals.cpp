@@ -6,6 +6,8 @@
 #include "CameraWindow/CameraWindow.h"
 #include "Groups/Groups.h"
 #include "../Backtrack/Backtrack.h"
+#include "../PacketManip/AntiAim/AntiAim.h"
+#include "../PacketManip/FakeLag/FakeLag.h"
 #include "../Spectate/Spectate.h"
 #include "../CritHack/CritHack.h"
 #include "../Ticks/Ticks.h"
@@ -16,7 +18,7 @@ MAKE_SIGNATURE(UTIL_PlayerByIndex, "server.dll", "48 83 EC ? 8B D1 85 C9 7E ? 48
 MAKE_SIGNATURE(CBaseAnimating_DrawServerHitboxes, "server.dll", "44 88 44 24 ? 53 48 81 EC", 0x0);
 MAKE_SIGNATURE(NDebugOverlay_BoxAngles, "server.dll", "48 83 EC ? 4C 8B D9 48 8B 0D ? ? ? ? 48 85 C9 74 ? 8B 84 24 ? ? ? ? F3 0F 10 84 24 ? ? ? ? 4C 8B 11 F3 0F 11 44 24 ? 89 44 24 ? 8B 84 24 ? ? ? ? 89 44 24 ? 8B 84 24 ? ? ? ? 89 44 24 ? 8B 84 24 ? ? ? ? 89 44 24 ? 4C 89 4C 24", 0x0);
 MAKE_SIGNATURE(CBaseAnimating_DrawServerHitboxes_BoxAngles_Call, "server.dll", "8B 84 24 ? ? ? ? 49 83 C6", 0x0);
-MAKE_SIGNATURE(CTFPlayerShared_UpdateCritBoostEffect, "client.dll", "48 8B C4 48 89 58 ? 48 89 70 ? 48 89 78 ? 41 56 48 81 EC ? ? ? ? 48 89 68", 0x0);
+MAKE_SIGNATURE(CTFPlayerShared_UpdateCritBoostEffect, "client.dll", "48 8B C4 48 89 58 ? 48 89 70 ? 48 89 78 ? 41 56 48 81 EC ? ? ? ? 0F 29 78", 0x0);
 
 enum ECritBoostUpdateType { kCritBoost_Ignore, kCritBoost_ForceRefresh };
 
@@ -330,6 +332,7 @@ std::vector<DrawBox_t> CVisuals::GetHitboxes(matrix3x4* aBones, CBaseAnimating* 
 
 void CVisuals::DrawEffects()
 {
+
 	for (auto& tLine : G::LineStorage)
 	{
 		if (tLine.m_flTime < I::GlobalVars->curtime)
@@ -1107,4 +1110,104 @@ void CVisuals::LocalAnimations(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserC
 	m_vAngles.clear();
 
 	F::FakeAngle.Run(pLocal);
+}
+
+void CVisuals::Watermark()
+{
+	if (!I::EngineClient || !I::EngineClient->IsInGame())
+		return;
+
+	const auto& fFont = H::Fonts.GetFont(FONT_INDICATORS);
+	const int nPadX = int(H::Draw.Scale(8, Scale_Round));
+	const int nPadY = int(H::Draw.Scale(4, Scale_Round));
+	const int nRowTall = fFont.m_nTall + int(H::Draw.Scale(3, Scale_Round));
+	const int nTitleTall = fFont.m_nTall + int(H::Draw.Scale(2, Scale_Round));
+
+	int iFPS = I::GlobalVars->absoluteframetime > 0.f ? int(1.f / I::GlobalVars->absoluteframetime) : 0;
+
+	int iPing = 0;
+	int iPingFake = 0;
+	bool bShowFake = false;
+	if (auto pNetChan = I::EngineClient->GetNetChannelInfo())
+	{
+		float flFakeLatency = F::Backtrack.GetFakeLatency();
+		float flFakeLerp = F::Backtrack.GetFakeInterp() > G::Lerp ? F::Backtrack.GetFakeInterp() : 0.f;
+
+		iPingFake = int((flFakeLatency + flFakeLerp) * 1000);
+		iPing = int(std::max(pNetChan->GetLatency(FLOW_INCOMING) + pNetChan->GetLatency(FLOW_OUTGOING) - flFakeLatency, 0.f) * 1000);
+		bShowFake = iPingFake || Vars::Backtrack::Interp.Value > G::Lerp * 1000;
+	}
+
+	bool bAntiAim = F::AntiAim.AntiAimOn();
+	bool bFakeLag = Vars::Fakelag::Fakelag.Value != Vars::Fakelag::FakelagEnum::Off;
+
+	int iAntiAimTicks = F::AntiAim.YawOn() ? F::AntiAim.AntiAimTicks() : 0;
+	int iTicks = std::clamp(F::Ticks.m_iShiftedTicks + std::max(I::ClientState->chokedcommands - iAntiAimTicks, 0), 0, Vars::Doubletap::RechargeLimit.Value);
+
+	std::string sDoubletap;
+	Color_t tDoubletapColor = Vars::Menu::Theme::Inactive.Value;
+	if (!Vars::Doubletap::Doubletap.Value)
+		sDoubletap = "disabled";
+	else if (F::Ticks.m_bRecharge)
+	{
+		sDoubletap = "recharging";
+		tDoubletapColor = Color_t(255, 150, 0, 255);
+	}
+	else if (iTicks > 19)
+	{
+		sDoubletap = "ready";
+		tDoubletapColor = Vars::Menu::Theme::Accent.Value;
+	}
+	else
+		sDoubletap = "not ready";
+
+	struct WatermarkRow_t
+	{
+		const char* m_sLabel;
+		std::string m_sValue;
+		Color_t m_tColor;
+	};
+
+	std::vector<WatermarkRow_t> vRows = {
+		{ "fps", std::to_string(iFPS), Vars::Menu::Theme::Active.Value },
+		{ "ping", bShowFake ? std::format("{} (+{}) ms", iPing, iPingFake) : std::format("{} ms", iPing), Vars::Menu::Theme::Active.Value },
+		{ "antiaim", bAntiAim ? "enabled" : "disabled", bAntiAim ? Vars::Menu::Theme::Accent.Value : Vars::Menu::Theme::Inactive.Value },
+		{ "fakelag", bFakeLag ? "enabled" : "disabled", bFakeLag ? Vars::Menu::Theme::Accent.Value : Vars::Menu::Theme::Inactive.Value },
+		{ "doubletap", sDoubletap, tDoubletapColor }
+	};
+
+	const char* sTitle = "jamalgam";
+	const Vec2 vTitleSize = H::Draw.GetTextSize(sTitle, fFont);
+	int nWidth = int(vTitleSize.x);
+	for (auto& tRow : vRows)
+	{
+		int nRowWidth = int(H::Draw.GetTextSize(tRow.m_sLabel, fFont).x + H::Draw.GetTextSize(tRow.m_sValue.c_str(), fFont).x) + int(H::Draw.Scale(18, Scale_Round));
+		nWidth = std::max(nWidth, nRowWidth);
+	}
+	nWidth = std::max(nWidth + nPadX * 2, int(H::Draw.Scale(120, Scale_Round)));
+
+	const int nBodyTall = nPadY * 2 + nRowTall * int(vRows.size());
+	const int nHeight = nTitleTall + nBodyTall;
+
+	int x = Vars::Menu::WatermarkDisplay.Value.x;
+	int y = Vars::Menu::WatermarkDisplay.Value.y + 8;
+	x -= nWidth / 2;
+	y += int(H::Draw.Scale(8, Scale_Round));
+	x = std::clamp(x, 0, std::max(H::Draw.m_nScreenW - nWidth, 0));
+	y = std::clamp(y, 0, std::max(H::Draw.m_nScreenH - nHeight, 0));
+
+	H::Draw.FillRect(x, y + nTitleTall, nWidth, nBodyTall, Color_t(35, 35, 35, 255));
+	H::Draw.FillRect(x, y, nWidth, nTitleTall, Color_t(0, 0, 0, 180));
+	H::Draw.LineRect(x - 1, y - 1, nWidth + 2, nHeight + 2, Color_t(0, 0, 0, 255));
+
+	H::Draw.StringOutlined(fFont, x + (nWidth - int(vTitleSize.x)) / 2, y + (nTitleTall - int(vTitleSize.y)) / 2,
+		Vars::Menu::Theme::Active.Value, Color_t(0, 0, 0, 255), ALIGN_TOPLEFT, sTitle);
+
+	int nTextY = y + nTitleTall + nPadY;
+	for (auto& tRow : vRows)
+	{
+		H::Draw.StringOutlined(fFont, x + nPadX, nTextY, Vars::Menu::Theme::Inactive.Value, Color_t(0, 0, 0, 255), ALIGN_TOPLEFT, tRow.m_sLabel);
+		H::Draw.StringOutlined(fFont, x + nWidth - nPadX, nTextY, tRow.m_tColor, Color_t(0, 0, 0, 255), ALIGN_TOPRIGHT, tRow.m_sValue.c_str());
+		nTextY += nRowTall;
+	}
 }

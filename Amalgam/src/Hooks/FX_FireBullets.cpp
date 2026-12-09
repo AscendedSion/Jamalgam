@@ -18,7 +18,7 @@ MAKE_HOOK(FX_FireBullets, S::FX_FireBullets(), void,
 	if (iPlayer != I::EngineClient->GetLocalPlayer())
 		F::Backtrack.ReportShot(iPlayer);
 	else if (Vars::Aimbot::General::NoSpread.Value && dwRetAddr == dwDesired)
-		iSeed = F::NoSpreadHitscan.m_iSeed;
+		iSeed = F::NoSpreadHitscan.Seed();
 
 	return CALL_ORIGINAL(pWpn, iPlayer, vecOrigin, vecAngles, iWeapon, iMode, iSeed, flSpread, flDamage, bCritical);
 }

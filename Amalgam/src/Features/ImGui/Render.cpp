@@ -2,6 +2,7 @@
 #include "Fonts/minecraft.h"
 #include "../../Hooks/Direct3DDevice9.h"
 #include <ImGui/imgui_impl_win32.h>
+#include <ImGui/imgui_freetype.h>
 #include "Fonts/MaterialDesign/MaterialIcons.h"
 #include "Fonts/MaterialDesign/IconDefinitions.h"
 #include "Fonts/CascadiaMono/CascadiaMono.h"
@@ -88,18 +89,20 @@ void CRender::LoadFonts()
 
 	ImFontConfig tFontConfig;
 	tFontConfig.OversampleH = 2;
+	tFontConfig.FontLoaderFlags = ImGuiFreeTypeLoaderFlags_Monochrome | ImGuiFreeTypeLoaderFlags_MonoHinting;
+
 #ifndef AMALGAM_CUSTOM_FONTS
 
-	FontSmall = io.Fonts->AddFontFromMemoryCompressedTTF(rawData, rawdatasize, H::Draw.Scale(12), &tFontConfig);
-	FontRegular = io.Fonts->AddFontFromMemoryCompressedTTF(rawData, rawdatasize, H::Draw.Scale(13), &tFontConfig);
-	FontBold = io.Fonts->AddFontFromMemoryCompressedTTF(rawData, rawdatasize, H::Draw.Scale(13), &tFontConfig);
-	FontLarge = io.Fonts->AddFontFromMemoryCompressedTTF(rawData, rawdatasize, H::Draw.Scale(14), &tFontConfig);
+	FontSmall = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(14), &tFontConfig);
+	FontRegular = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(15), &tFontConfig);
+	FontBold = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeuib.ttf)", H::Draw.Scale(15), &tFontConfig);
+	FontLarge = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(16), &tFontConfig);
 	FontMono = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\cour.ttf)", H::Draw.Scale(16), &tFontConfig); // windows mono font installed by default
 #else
-	FontSmall = io.Fonts->AddFontFromMemoryTTF(rawData, rawdatasize, H::Draw.Scale(13), &tFontConfig);
-	FontRegular = io.Fonts->AddFontFromMemoryTTF(rawData, rawdatasize, H::Draw.Scale(14), &tFontConfig);
-	FontBold = io.Fonts->AddFontFromMemoryTTF(rawData, rawdatasize, H::Draw.Scale(14), &tFontConfig);
-	FontLarge = io.Fonts->AddFontFromMemoryTTF(rawData, rawdatasize, H::Draw.Scale(15), &tFontConfig);
+	FontSmall = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(12), &tFontConfig);
+	FontRegular = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(13), &tFontConfig);
+	FontBold = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahomabd.ttf)", H::Draw.Scale(13), &tFontConfig);
+	FontLarge = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(14), &tFontConfig);
 	FontMono = io.Fonts->AddFontFromMemoryCompressedTTF(CascadiaMono_compressed_data, CascadiaMono_compressed_size, H::Draw.Scale(15), &tFontConfig);
 #endif
 

@@ -113,12 +113,9 @@ bool CCritHack::TryNoPillRotation(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUs
 	pCmd->command_number = iCommand;
 	pCmd->random_seed = MD5_PseudoRandom(iCommand) & std::numeric_limits<int>::max();
 
-	if (Vars::Debug::Logging.Value)
-	{
-		SDK::Output("CritHack", std::format("pill command {} spin {}",
+		SDK::Output("jamal", std::format("pill command {} spin {}",
 			iCommand, GetPipeSpin(iCommand, SDK::AttribHookValue(0.f, "projectile_spread_angle", pWeapon) > 0.f)).c_str(),
 			{ 180, 160, 255 });
-	}
 
 	return true;
 }
@@ -736,106 +733,82 @@ void CCritHack::Draw(CTFPlayer* pLocal)
 		align = ALIGN_TOPRIGHT;
 	}
 
+	// Collect all text to draw with spacing info
+	struct TextLine { std::string text; Color_t color; int spacing; };
+	std::vector<TextLine> vTextLines;
+
 	if (!pWeapon->AreRandomCritsEnabled())
 	{
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextBad.Value, Vars::Menu::Theme::Background.Value, align, "DISABLED");
-		return;
-	}
-
-
-
-	float flTickBase = TICKS_TO_TIME(pLocal->m_nTickBase());
-
-	if (F::AntiCheatCompatibility.Active())
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextBad.Value, Vars::Menu::Theme::Background.Value, align, "ANTICHEAT");
-
-	if (pLocal->IsCritBoosted())
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextMisc.Value, Vars::Menu::Theme::Background.Value, align, "BOOSTED");
-	else if (pWeapon->m_flCritTime() > flTickBase)
-	{
-		float flTime = pWeapon->m_flCritTime() - flTickBase;
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextMisc.Value, Vars::Menu::Theme::Background.Value, align, std::format("STREAM {:.1f}s", flTime).c_str());
-	}
-	else if (!m_bCritBanned)
-	{
-		if (m_iPotentialCrits > 0)
-		{
-			if (m_iAvailableCrits > 0)
-			{
-				if (!pWeapon->IsRapidFire() || flTickBase >= pWeapon->m_flLastRapidFireCritCheckTime() + 1.f)
-					H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextGood.Value, Vars::Menu::Theme::Background.Value, align, "READY");
-				else
-				{
-					float flTime = pWeapon->m_flLastRapidFireCritCheckTime() + 1.f - flTickBase;
-					H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("WAIT {:.1f}s", flTime).c_str());
-				}
-			}
-			else
-			{
-				int iShots = m_iNextCrit;
-				H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextBad.Value, Vars::Menu::Theme::Background.Value, align, std::format("CRIT IN {}{} SHOT{}", iShots, iShots == BUCKET_ATTEMPTS ? "+" : "", iShots == 1 ? "" : "S").c_str());
-			}
-		}
+		vTextLines.push_back({ "Disabled", Vars::Colors::IndicatorTextBad.Value, nTall });
 	}
 	else
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextBad.Value, Vars::Menu::Theme::Background.Value, align, std::format("DEAL {} DAMAGE", ceilf(m_flDamageTilFlip)).c_str());
-	
-	if (m_iPotentialCrits > 0)
 	{
-		int iCrits = m_iAvailableCrits;
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("{}{} / {} CRITS", iCrits, iCrits == BUCKET_ATTEMPTS ? "+" : "", m_iPotentialCrits).c_str());
-		
-		if (m_iNextCrit && iCrits)
+		float flTickBase = TICKS_TO_TIME(pLocal->m_nTickBase());
+
+		if (F::AntiCheatCompatibility.Active())
+			vTextLines.push_back({ "Anticheat", Vars::Colors::IndicatorTextBad.Value, nTall });
+
+		if (pLocal->IsCritBoosted())
+			vTextLines.push_back({ "Boosted", Vars::Colors::IndicatorTextMisc.Value, nTall });
+		else if (pWeapon->m_flCritTime() > flTickBase)
 		{
-			int iShots = m_iNextCrit;
-			H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("NEXT IN {}{} SHOT{}", iShots, iShots == BUCKET_ATTEMPTS ? "+" : "", iShots == 1 ? "" : "S").c_str());
+			float flTime = pWeapon->m_flCritTime() - flTickBase;
+			vTextLines.push_back({ std::format("Stream {:.1f}s", flTime), Vars::Colors::IndicatorTextMisc.Value, nTall });
 		}
-	}
-
-	if (m_flDamageTilFlip && !m_bCritBanned)
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Colors::IndicatorTextGood.Value, Vars::Menu::Theme::Background.Value, align, std::format("{} DAMAGE", floorf(m_flDamageTilFlip)).c_str());
-
-	if (m_iDesyncDamage)
-	{
-		auto tColor = m_iDesyncDamage < 0
-			? Vars::Menu::Theme::Active.Value.Lerp(Vars::Colors::IndicatorTextMid.Value, std::min(fabsf(m_iDesyncDamage) / 100, 1.f))
-			: Vars::Colors::IndicatorTextBad.Value;
-		H::Draw.StringOutlined(fFont, x, y += nTall, tColor, Vars::Menu::Theme::Background.Value, align, std::format("{}{} DESYNC", m_iDesyncDamage > 0 ? "+" : "", m_iDesyncDamage).c_str());
-	}
-
-
-	if (Vars::Debug::Info.Value)
-	{
-		H::Draw.StringOutlined(fFont, x, y += nTall * 2, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("RangedDamage: {}, CritDamage: {}", m_iRangedDamage, m_iCritDamage).c_str());
-
-#ifdef SERVER_CRIT_DATA
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("AllDamage: {} ({})", m_iRangedDamage + m_iMeleeDamage, m_iMeleeDamage).c_str());
-
-		if (s_pCTFGameStats)
+		else if (!m_bCritBanned)
 		{
-			if (auto pPlayer2 = S::UTIL_PlayerByIndex.Call<void*>(I::EngineClient->GetLocalPlayer()))
+			if (m_iPotentialCrits > 0)
 			{
-				if (auto pPlayerStats = S::CTFGameStats_FindPlayerStats.Call<PlayerStats_t*>(s_pCTFGameStats, pPlayer2))
+				if (m_iAvailableCrits > 0)
 				{
-					int& iRangedDamage = pPlayerStats->statsCurrentRound.m_iStat[TFSTAT_DAMAGE_RANGED];
-					int& iCritDamage = pPlayerStats->statsCurrentRound.m_iStat[TFSTAT_DAMAGE_RANGED_CRIT_RANDOM];
-					int& iDamage = pPlayerStats->statsCurrentRound.m_iStat[TFSTAT_DAMAGE];
-
-					//iRangedDamage = m_iRangedDamage;
-					//iCritDamage = m_iCritDamage = 0;
-					//iDamage = m_iRangedDamage + m_iMeleeDamage;
-
-					H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("RangedDamage: {}, CritDamage: {}", iRangedDamage, iCritDamage).c_str());
-					H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("AllDamage: {} ({})", iDamage, iDamage - iRangedDamage).c_str());
+					if (!pWeapon->IsRapidFire() || flTickBase >= pWeapon->m_flLastRapidFireCritCheckTime() + 1.f)
+						vTextLines.push_back({ "Ready", Vars::Colors::IndicatorTextGood.Value, nTall });
+					else
+					{
+						float flTime = pWeapon->m_flLastRapidFireCritCheckTime() + 1.f - flTickBase;
+						vTextLines.push_back({ std::format("Wait {:.1f}s", flTime), Vars::Menu::Theme::Active.Value, nTall });
+					}
+				}
+				else
+				{
+					int iShots = m_iNextCrit;
+					vTextLines.push_back({ std::format("Crit in {}{} shot{}", iShots, iShots == BUCKET_ATTEMPTS ? "+" : "", iShots == 1 ? "" : "s"), Vars::Colors::IndicatorTextBad.Value, nTall });
 				}
 			}
 		}
+		else
+			vTextLines.push_back({ std::format("Deal {} damage", ceilf(m_flDamageTilFlip)), Vars::Colors::IndicatorTextBad.Value, nTall });
 
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("ResourceDamage: {} ({})", m_iResourceDamage, m_iMeleeDamage).c_str());
-#endif
+		if (m_iPotentialCrits > 0)
+		{
+			int iCrits = m_iAvailableCrits;
+			vTextLines.push_back({ std::format("Crits: {}{}/{}", iCrits, iCrits == BUCKET_ATTEMPTS ? "+" : "", m_iPotentialCrits), Vars::Menu::Theme::Active.Value, nTall });
 
-		H::Draw.StringOutlined(fFont, x, y += nTall * 2, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("Bucket: {}, Shots: {}, Crits: {}", pWeapon->m_flCritTokenBucket(), pWeapon->m_nCritChecks(), pWeapon->m_nCritSeedRequests()).c_str());
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("Damage: {}, Cost: {}", m_flDamage, m_flCost).c_str());
-		H::Draw.StringOutlined(fFont, x, y += nTall, Vars::Menu::Theme::Active.Value, Vars::Menu::Theme::Background.Value, align, std::format("CritChance: {:.2f} ({:.2f})", m_flCritChance, m_flCritChance + 0.1f).c_str());
+			if (m_iNextCrit && iCrits)
+			{
+				int iShots = m_iNextCrit;
+				vTextLines.push_back({ std::format("Next in {}{} shot{}", iShots, iShots == BUCKET_ATTEMPTS ? "+" : "", iShots == 1 ? "" : "s"), Vars::Menu::Theme::Active.Value, nTall });
+			}
+		}
+
+		if (m_flDamageTilFlip && !m_bCritBanned)
+			vTextLines.push_back({ std::format("Damage til flip: {}", floorf(m_flDamageTilFlip)), Vars::Colors::IndicatorTextGood.Value, nTall });
+
+		if (m_iDesyncDamage)
+		{
+			auto tColor = m_iDesyncDamage < 0
+				? Vars::Menu::Theme::Active.Value.Lerp(Vars::Colors::IndicatorTextMid.Value, std::min(fabsf(m_iDesyncDamage) / 100, 1.f))
+				: Vars::Colors::IndicatorTextBad.Value;
+			vTextLines.push_back({ std::format("Desync: {}{}", m_iDesyncDamage > 0 ? "+" : "", m_iDesyncDamage), tColor, nTall });
+		}
+	}
+
+	int iTotalHeight = 0;
+	for (auto& line : vTextLines)
+		iTotalHeight += line.spacing;
+
+	for (auto& [text, color, spacing] : vTextLines)
+	{
+		H::Draw.StringOutlined(fFont, x, y += spacing, color, Vars::Menu::Theme::Background.Value, align, text.c_str());
 	}
 }

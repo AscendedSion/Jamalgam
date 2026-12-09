@@ -17,11 +17,12 @@ static inline void OutputInfo(int iFlags, const char* sName,
 		| (iFlags & Vars::Logging::LogToEnum::Party ? OUTPUT_PARTY : 0)
 		| (iFlags & Vars::Logging::LogToEnum::Console ? OUTPUT_CONSOLE : 0)
 		| (iFlags & Vars::Logging::LogToEnum::Menu ? OUTPUT_MENU : 0)
-		| (iFlags & Vars::Logging::LogToEnum::Debug ? OUTPUT_DEBUG : 0))
+		| (iFlags & Vars::Logging::LogToEnum::Debug ? OUTPUT_DEBUG : 0)
+		| (iFlags & Vars::Logging::LogToEnum::Dev ? OUTPUT_DEV : 0))
 		SDK::Output(sName, sOutput, tColor, iTo, sIcon);
 
 	if (iTo = (iFlags & Vars::Logging::LogToEnum::Chat ? OUTPUT_CHAT : 0))
-		SDK::Output(Vars::Menu::CheatTag.Value.c_str(), sColor, tColor, iTo, nullptr, MB_NONE, "", "");
+		SDK::Output(Vars::Menu::CheatTag.Value.c_str(), sColor, tColor, iTo & ~OUTPUT_DEV, nullptr, MB_NONE, "", "");
 }
 
 // Event info
@@ -139,6 +140,9 @@ void COutput::Event(IGameEvent* pEvent, uint32_t uHash, CTFPlayer* pLocal)
 
 			auto sName = pEvent->GetString("name");
 			InfoOnJoin(sName, uAccountID);
+
+			// Check for bans on player join
+			F::PlayerUtils.CheckPlayerBansAsync(uAccountID, sName);
 		}
 		catch (...) {}
 

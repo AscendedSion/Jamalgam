@@ -7,6 +7,9 @@
 #include "../AutoAirblast/AutoAirblast.h"
 #include "../../AntiCheatCompatibility/AntiCheatCompatibility.h"
 #include <numeric>
+#include <thread>
+#include <mutex>
+#include <future>
 
 //#define SPLASH_DEBUG1 // trace splash visualization
 //#define SPLASH_DEBUG2 // plane splash visualization
@@ -14,9 +17,7 @@
 //#define SPLASH_DEBUG4 // test visualization
 //#define SPLASH_DEBUG5 // trace/face count
 
-#ifdef SPLASH_DEBUG5
 static std::map<std::string, int> s_mTraceCount = {};
-#endif
 #ifdef SPLASH_DEBUG2
 //#include "../../Debug/Debug.h"
 #endif
@@ -438,20 +439,43 @@ static inline std::vector<Vec3> ComputePoints(float flRadius, int iSamples)
 
 	vPoints.reserve(iSamples + 1);
 
+	// Cache rotation values and precompute trigonometric functions
 	float flRotateX = Vars::Aimbot::Projectile::SplashRotateX.Value < 0.f ? SDK::StdRandomFloat(0.f, 360.f) : Vars::Aimbot::Projectile::SplashRotateX.Value;
 	float flRotateY = Vars::Aimbot::Projectile::SplashRotateY.Value < 0.f ? SDK::StdRandomFloat(0.f, 360.f) : Vars::Aimbot::Projectile::SplashRotateY.Value;
-		
-	float a = Math::PI * (3.f - sqrtf(5.f));
+	
+	// Precompute rotation matrix components for better performance
+	float sp, sy, sr, cp, cy, cr;
+	Math::SinCos(Math::Deg2Rad(flRotateX), sp, cp);
+	Math::SinCos(Math::Deg2Rad(flRotateY), sy, cy);
+	sr = 0.f; cr = 1.f; // No Z rotation needed
+	
+	// Precompute rotation matrix vectors
+	Vec3 vX = { cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr };
+	Vec3 vY = { sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr };
+	Vec3 vZ = { -sp, cp * sr, cp * cr };
+	
+	// Optimized Fibonacci sphere algorithm with adaptive sampling
+	const float goldenRatio = Math::PI * (3.f - sqrtf(5.f));
+	const float invSamplesMinus1 = 1.f / (iSamples - 1.f);
+	
 	for (int n = 0; n < iSamples; n++)
 	{
-		float t = a * n;
-		float y = 1 - (n / (iSamples - 1.f)) * 2;
-		float r = sqrtf(1 - powf(y, 2));
+		// Compute spherical coordinates using golden ratio for even distribution
+		float t = goldenRatio * n;
+		float y = 1 - (n * invSamplesMinus1) * 2;
+		float ySquared = y * y;
+		float r = sqrtf(1 - ySquared);
+		
+		// Compute x and z using cached trigonometric values
 		float x = cosf(t) * r;
 		float z = sinf(t) * r;
 
-		Vec3 vPoint = Vec3(x, y, z) * flRadius;
-		vPoint = Math::RotatePoint(vPoint, {}, { flRotateX, flRotateY });
+		// Apply scaling and rotation using precomputed matrix for better performance
+		Vec3 vPoint = Vec3(
+			(vX.x * x + vX.y * y + vX.z * z) * flRadius,
+			(vY.x * x + vY.y * y + vY.z * z) * flRadius,
+			(vZ.x * x + vZ.y * y + vZ.z * z) * flRadius
+		);
 
 		vPoints.push_back(vPoint);
 	}
@@ -469,7 +493,7 @@ static inline void DrawTrace(bool bSuccess, Color_t tColor, CGameTrace& trace)
 };
 #endif
 
-static inline void HandleTrace(const Vec3& vPoint, std::vector<Setup_t>& vPoints, const Vec3& vTargetEye, Info_t& tInfo, std::function<bool()> fCheckPointTrace, std::function<bool()> fCheckPointAir, CGameTrace& trace, ITraceFilter& filter, int i = 0)
+static inline void HandleTrace(const Vec3& vPoint, std::vector<Setup_t>& vPoints, const Vec3& vTargetEye, Info_t& tInfo, std::function<bool()> fCheckPointTrace, std::function<bool()> fCheckPointAir, CGameTrace& trace, ITraceFilter& filter, int i = 0, std::mutex* pMutex = nullptr)
 {
 	// out
 	SDK::TraceHull(vTargetEye, vPoint, -tInfo.m_vHull, tInfo.m_vHull, MASK_SOLID, &filter, &trace);
@@ -481,16 +505,30 @@ static inline void HandleTrace(const Vec3& vPoint, std::vector<Setup_t>& vPoints
 		return;
 
 	if (fCheckPointTrace())
-#ifndef SPLASH_DEBUG1
-		vPoints.emplace_back(trace.endpos);
-#else
 	{
-		vPoints.emplace_back(trace.endpos);
-		DrawTrace(true, Vars::Colors::IndicatorGood.Value, trace);
-	}
-	else
-		DrawTrace(false, Vars::Colors::IndicatorGood.Value, trace);
+#ifndef SPLASH_DEBUG1
+		if (pMutex)
+		{
+			std::lock_guard<std::mutex> lock(*pMutex);
+			vPoints.emplace_back(trace.endpos);
+		}
+		else
+			vPoints.emplace_back(trace.endpos);
+#else
+		{
+			if (pMutex)
+			{
+				std::lock_guard<std::mutex> lock(*pMutex);
+				vPoints.emplace_back(trace.endpos);
+			}
+			else
+				vPoints.emplace_back(trace.endpos);
+			DrawTrace(true, Vars::Colors::IndicatorGood.Value, trace);
+		}
+		else
+			DrawTrace(false, Vars::Colors::IndicatorGood.Value, trace);
 #endif
+	}
 
 	// in
 	if ((tInfo.m_vLocalEye - vTargetEye).Dot(vTargetEye - vPoint) > 0.f)
@@ -512,47 +550,74 @@ static inline void HandleTrace(const Vec3& vPoint, std::vector<Setup_t>& vPoints
 #endif
 
 	if (fCheckPointTrace())
-#ifndef SPLASH_DEBUG1
-		vPoints.emplace_back(trace.endpos);
-#else
 	{
-		vPoints.emplace_back(trace.endpos);
-		DrawTrace(true, Vars::Colors::IndicatorBad.Value, trace);
-	}
-	else
-		DrawTrace(false, Vars::Colors::IndicatorBad.Value, trace);
+#ifndef SPLASH_DEBUG1
+		if (pMutex)
+		{
+			std::lock_guard<std::mutex> lock(*pMutex);
+			vPoints.emplace_back(trace.endpos);
+		}
+		else
+			vPoints.emplace_back(trace.endpos);
+#else
+		{
+			if (pMutex)
+			{
+				std::lock_guard<std::mutex> lock(*pMutex);
+				vPoints.emplace_back(trace.endpos);
+			}
+			else
+				vPoints.emplace_back(trace.endpos);
+			DrawTrace(true, Vars::Colors::IndicatorBad.Value, trace);
+		}
+		else
+			DrawTrace(false, Vars::Colors::IndicatorBad.Value, trace);
 #endif
+	}
 }
 
 static float s_flTotal = 0.f;
-static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, float flDensity, float flRadius, float flCutoff, const Vec3& vTargetEye, const Vec3& vTargetCenter, const Vec3& vTargetOrigin, Info_t& tInfo, CGameTrace& trace, ITraceFilter& filter)
+static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, float flDensity, float flRadius, float flCutoff, const Vec3& vTargetEye, const Vec3& vTargetCenter, const Vec3& vTargetOrigin, Info_t& tInfo, CGameTrace& trace, ITraceFilter& filter, std::mutex* pMutex = nullptr)
 {
 	float flRadiusSqr = powf(flRadius, 2);
 	float flRadius2Sqr = flRadiusSqr * 4;
 	int nMask = F::ProjSim.m_bPhysics ? MASK_SHOT | CONTENTS_DISPSOLID : MASK_SHOT;
+	float flHullSize = tInfo.m_vHull.Length() + CALC_EPSILON;
 
+	// Pre-expand polygon for props to avoid recalculating
 	std::vector<Vec3> vVertices, vEpsilon;
-	if (tFace.m_iType != FaceTypeEnum::Prop)
-		vVertices = tFace.m_vVertices;
-	else
+	bool bIsProp = tFace.m_iType == FaceTypeEnum::Prop;
+	if (bIsProp)
 		Math::ExpandPolygon(vVertices, tFace.m_vVertices, tFace.m_vNormal, SDK::StdRandomFloat(0.f, DIST_EPSILON), &vTargetEye);
+	else
+		vVertices = tFace.m_vVertices;
 
-	for (int i = 0, n = int(tFace.m_vVertices.size()), o = SDK::StdRandomInt(0, n - 1); ++i < n - 1;)
+	int n = int(tFace.m_vVertices.size());
+	int o = SDK::StdRandomInt(0, n - 1);
+
+	// Pre-calculate vertices array for faster access
+	const Vec3* pVertices = tFace.m_vVertices.data();
+
+	for (int i = 0; i < n - 1;)
 	{
-		Vec3& vVertex1 = tFace.m_vVertices[o], &vVertex2 = tFace.m_vVertices[(o + i) % n], &vVertex3 = tFace.m_vVertices[(o + i + 1) % n];
+		const Vec3& vVertex1 = pVertices[o];
+		const Vec3& vVertex2 = pVertices[(o + i) % n];
+		const Vec3& vVertex3 = pVertices[(o + i + 1) % n];
 
 		Vec3 vDir21 = vVertex2 - vVertex1, vDir31 = vVertex3 - vVertex1;
 		float flArea = vDir21.Cross(vDir31).Length() / 2;
 		float flSamples = flDensity * flArea / flRadius2Sqr;
 		int iSamples = flSamples > flCutoff ? ceilf(flSamples) : fmodf(s_flTotal += flSamples, flCutoff) < flSamples;
 		if (!iSamples)
+		{
+			i++;
 			continue;
+		}
 
 		// don't particularly like the hacky random epsilons
 		int iFaceClosest = SDK::StdRandomInt(iSamples < 2 ? 0 : iSamples < 4 ? 1 : 2, iSamples < 2 ? 1 : 2);
-		//int iEdgeClosest = SDK::StdRandomInt(iSamples < 8 ? 0 : iSamples < 16 ? 1 : 2, iSamples < 8 ? 1 : 2); // eats up a bit too much performance for my liking
 		int iEdgeRandom = SDK::StdRandomInt(iSamples < 8 ? 0 : iSamples < 16 ? 1 : 2, iSamples < 3 && iFaceClosest ? 0 : iSamples < 12 ? 1 : 2);
-		iEdgeRandom += iFaceClosest; //iEdgeClosest += iFaceClosest, iEdgeRandom += iEdgeClosest; //, iSamples += iEdgeRandom;
+		iEdgeRandom += iFaceClosest;
 #ifdef SPLASH_DEBUG2
 		Color_t tColor = { byte(SDK::StdRandomInt(0, 255)), byte(SDK::StdRandomInt(0, 255)), byte(SDK::StdRandomInt(0, 255)) };
 #ifdef WORLD_DEBUG
@@ -571,17 +636,6 @@ static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, floa
 				vPoint = Math::ClosestPointOnTriangle(vTargetOrigin, vVertex1, vVertex2, vVertex3, &bInside);
 				vPoint += { SDK::StdRandomFloat(-flEpsilon, flEpsilon), SDK::StdRandomFloat(-flEpsilon, flEpsilon), SDK::StdRandomFloat(-flEpsilon, flEpsilon) };
 			}
-			//else if (s < iEdgeClosest) // closest point on edge
-			//{
-			//	float flEpsilon = SDK::StdRandomBool() ? CALC_EPSILON : DIST_EPSILON; bInside = false;
-			//	switch (SDK::StdRandomInt(0, 2))
-			//	{
-			//	case 0: vPoint = Math::ClosestPointOnLine(vTargetOrigin, vVertex1, vVertex2); break;
-			//	case 1: vPoint = Math::ClosestPointOnLine(vTargetOrigin, vVertex2, vVertex3); break;
-			//	case 2: vPoint = Math::ClosestPointOnLine(vTargetOrigin, vVertex3, vVertex1); break;
-			//	}
-			//	vPoint += { SDK::StdRandomFloat(-flEpsilon, flEpsilon), SDK::StdRandomFloat(-flEpsilon, flEpsilon), SDK::StdRandomFloat(-flEpsilon, flEpsilon) };
-			//}
 			else if (s < iEdgeRandom) // random point on edge
 			{
 				float flEpsilon = SDK::StdRandomBool() ? CALC_EPSILON : DIST_EPSILON; bInside = false;
@@ -600,7 +654,9 @@ static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, floa
 					flRandom1 = 1 - flRandom1, flRandom2 = 1 - flRandom2;
 				vPoint = vVertex1 + vDir21 * flRandom1 + vDir31 * flRandom2;
 			}
-			vPoint += vNormal * (tInfo.m_vHull + CALC_EPSILON);
+			vPoint += vNormal * flHullSize;
+
+			// Early radius check before expensive operations
 			if (vPoint.DistToSqr(vTargetCenter) > flRadiusSqr)
 				continue;
 
@@ -610,7 +666,7 @@ static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, floa
 					Math::ExpandPolygon(vEpsilon = vVertices, tFace.m_vNormal, -DIST_EPSILON);
 				Math::ClosestPointOnPolygon(vPoint, vEpsilon, vNormal, &bInside);
 
-				if (tFace.m_iType == FaceTypeEnum::Prop && !bInside)
+				if (bIsProp && !bInside)
 					vPoint += tFace.m_vNormal * SDK::StdRandomFloat(0.f, DIST_EPSILON);
 			}
 
@@ -634,8 +690,15 @@ static inline void HandleFace(Face_t& tFace, std::vector<Setup_t>& vPoints, floa
 			if (trace.fraction != 1.f)
 				continue;
 
-			vPoints.emplace_back(vPoint);
+			if (pMutex)
+			{
+				std::lock_guard<std::mutex> lock(*pMutex);
+				vPoints.emplace_back(vPoint);
+			}
+			else
+				vPoints.emplace_back(vPoint);
 		}
+		i++;
 	}
 }
 
@@ -674,47 +737,120 @@ void CAimbotProjectile::SetupSplashPoints(Vec3& vOrigin, std::vector<Setup_t>& v
 	{
 		auto vPoints = ComputePoints(flRadius, iPoints);
 
-		for (int i = 0; i < vPoints.size(); i++)
+		// Multithreaded trace point checking
+		const int iThreads = std::min((int)std::thread::hardware_concurrency(), (int)vPoints.size());
+		if (iThreads > 1 && vPoints.size() > 4)
 		{
-			auto fCheckPointTrace = [&]()
-			{
-				if (!trace.m_pEnt || trace.fraction == 1.f || trace.surface.flags & SURF_SKY || !trace.m_pEnt->GetAbsVelocity().IsZero())
-					return false;
+			std::vector<std::future<void>> vFutures;
+			std::mutex mMutex;
+			std::vector<std::vector<Setup_t>> vThreadPoints(iThreads);
 
-				Vec3 vPoint = trace.endpos, vAngle;
-				if (!m_tInfo.m_flGravity)
-					vAngle = Math::CalcAngle(m_tInfo.m_vLocalEye, trace.endpos);
-				else
+			for (int t = 0; t < iThreads; t++)
+			{
+				vFutures.emplace_back(std::async(std::launch::async, [&, t]()
 				{
-					Point_t tPoint = { vPoint, {} };
-					CalculateAngle(m_tInfo.m_vLocalEye, tPoint.m_vPoint, 0, tPoint.m_tSolution, iFlags);
-					if (tPoint.m_tSolution.m_iCalculated == CalculateResultEnum::Bad)
+					CGameTrace threadTrace = {};
+					CTraceFilterWorldAndPropsOnly threadFilter = {};
+					int iStart = t * vPoints.size() / iThreads;
+					int iEnd = (t + 1) * vPoints.size() / iThreads;
+
+					for (int i = iStart; i < iEnd; i++)
+					{
+						auto fCheckPointTrace = [&]()
+						{
+							if (!threadTrace.m_pEnt || threadTrace.fraction == 1.f || threadTrace.surface.flags & SURF_SKY || !threadTrace.m_pEnt->GetAbsVelocity().IsZero())
+								return false;
+
+							Vec3 vPoint = threadTrace.endpos, vAngle;
+							if (!m_tInfo.m_flGravity)
+								vAngle = Math::CalcAngle(m_tInfo.m_vLocalEye, threadTrace.endpos);
+							else
+							{
+								Point_t tPoint = { vPoint, {} };
+								CalculateAngle(m_tInfo.m_vLocalEye, tPoint.m_vPoint, 0, tPoint.m_tSolution, iFlags);
+								if (tPoint.m_tSolution.m_iCalculated == CalculateResultEnum::Bad)
+									return false;
+								vPoint -= Vec3(0, 0, m_tInfo.m_flGravity * powf(tPoint.m_tSolution.m_flTime, 2) / 2);
+								vAngle = Vec3(tPoint.m_tSolution.m_flPitch, tPoint.m_tSolution.m_flYaw);
+							}
+							return fCheckNormal(threadTrace.plane.normal, vPoint, &vAngle);
+						};
+
+						auto fCheckPointAir = [&]()
+						{
+							if (bAirSplash && !threadTrace.DidHit())
+							{
+								if (!Vars::Aimbot::Projectile::SplashAirCount.Value)
+									vThreadPoints[t].emplace_back(vPoints[i] * SDK::StdRandomFloat() + vTargetCenter, PointTypeEnum::Air);
+								else for (float r = 0; r < Vars::Aimbot::Projectile::SplashAirCount.Value; r++)
+									vThreadPoints[t].emplace_back(vPoints[i] * r / Vars::Aimbot::Projectile::SplashAirCount.Value + vTargetCenter, PointTypeEnum::Air);
+							}
+							return Vars::Aimbot::Projectile::SplashMode.Value == Vars::Aimbot::Projectile::SplashModeEnum::Face && i || !threadTrace.DidHit();
+						};
+
+						Vec3 vPoint = vPoints[i] + vTargetCenter;
+
+						Solution_t tSolution; CalculateAngle(m_tInfo.m_vLocalEye, vPoint, 0, tSolution, iFlags);
+						if (tSolution.m_iCalculated == CalculateResultEnum::Bad)
+							continue;
+
+						HandleTrace(vPoint, vThreadPoints[t], vTargetEye, m_tInfo, fCheckPointTrace, fCheckPointAir, threadTrace, threadFilter, 0, &mMutex);
+					}
+				}));
+			}
+
+			for (auto& future : vFutures)
+				future.wait();
+
+			// Merge results
+			for (auto& vThreadPoint : vThreadPoints)
+				vSplashPoints.insert(vSplashPoints.end(), vThreadPoint.begin(), vThreadPoint.end());
+		}
+		else
+		{
+			// Single-threaded fallback
+			for (int i = 0; i < vPoints.size(); i++)
+			{
+				auto fCheckPointTrace = [&]()
+				{
+					if (!trace.m_pEnt || trace.fraction == 1.f || trace.surface.flags & SURF_SKY || !trace.m_pEnt->GetAbsVelocity().IsZero())
 						return false;
-					vPoint -= Vec3(0, 0, m_tInfo.m_flGravity * powf(tPoint.m_tSolution.m_flTime, 2) / 2);
-					vAngle = Vec3(tPoint.m_tSolution.m_flPitch, tPoint.m_tSolution.m_flYaw);
-				}
-				return fCheckNormal(trace.plane.normal, vPoint, &vAngle);
-			};
 
-			auto fCheckPointAir = [&]()
-			{
-				if (bAirSplash && !trace.DidHit())
+					Vec3 vPoint = trace.endpos, vAngle;
+					if (!m_tInfo.m_flGravity)
+						vAngle = Math::CalcAngle(m_tInfo.m_vLocalEye, trace.endpos);
+					else
+					{
+						Point_t tPoint = { vPoint, {} };
+						CalculateAngle(m_tInfo.m_vLocalEye, tPoint.m_vPoint, 0, tPoint.m_tSolution, iFlags);
+						if (tPoint.m_tSolution.m_iCalculated == CalculateResultEnum::Bad)
+							return false;
+						vPoint -= Vec3(0, 0, m_tInfo.m_flGravity * powf(tPoint.m_tSolution.m_flTime, 2) / 2);
+						vAngle = Vec3(tPoint.m_tSolution.m_flPitch, tPoint.m_tSolution.m_flYaw);
+					}
+					return fCheckNormal(trace.plane.normal, vPoint, &vAngle);
+				};
+
+				auto fCheckPointAir = [&]()
 				{
-					if (!Vars::Aimbot::Projectile::SplashAirCount.Value)
-						vSplashPoints.emplace_back(vPoints[i] * SDK::StdRandomFloat() + vTargetCenter, PointTypeEnum::Air);
-					else for (float r = 0; r < Vars::Aimbot::Projectile::SplashAirCount.Value; r++)
-						vSplashPoints.emplace_back(vPoints[i] * r / Vars::Aimbot::Projectile::SplashAirCount.Value + vTargetCenter, PointTypeEnum::Air);
-				}
-				return Vars::Aimbot::Projectile::SplashMode.Value == Vars::Aimbot::Projectile::SplashModeEnum::Face && i || !trace.DidHit();
-			};
+					if (bAirSplash && !trace.DidHit())
+					{
+						if (!Vars::Aimbot::Projectile::SplashAirCount.Value)
+							vSplashPoints.emplace_back(vPoints[i] * SDK::StdRandomFloat() + vTargetCenter, PointTypeEnum::Air);
+						else for (float r = 0; r < Vars::Aimbot::Projectile::SplashAirCount.Value; r++)
+							vSplashPoints.emplace_back(vPoints[i] * r / Vars::Aimbot::Projectile::SplashAirCount.Value + vTargetCenter, PointTypeEnum::Air);
+					}
+					return Vars::Aimbot::Projectile::SplashMode.Value == Vars::Aimbot::Projectile::SplashModeEnum::Face && i || !trace.DidHit();
+				};
 
-			Vec3 vPoint = vPoints[i] + vTargetCenter;
+				Vec3 vPoint = vPoints[i] + vTargetCenter;
 
-			Solution_t tSolution; CalculateAngle(m_tInfo.m_vLocalEye, vPoint, 0, tSolution, iFlags);
-			if (tSolution.m_iCalculated == CalculateResultEnum::Bad)
-				continue;
+				Solution_t tSolution; CalculateAngle(m_tInfo.m_vLocalEye, vPoint, 0, tSolution, iFlags);
+				if (tSolution.m_iCalculated == CalculateResultEnum::Bad)
+					continue;
 
-			HandleTrace(vPoint, vSplashPoints, vTargetEye, m_tInfo, fCheckPointTrace, fCheckPointAir, trace, filter);
+				HandleTrace(vPoint, vSplashPoints, vTargetEye, m_tInfo, fCheckPointTrace, fCheckPointAir, trace, filter);
+			}
 		}
 	}
 
@@ -748,12 +884,48 @@ void CAimbotProjectile::SetupSplashPoints(Vec3& vOrigin, std::vector<Setup_t>& v
 #endif
 
 		float flCutoff = Vars::Aimbot::Projectile::SplashSamplesCutoff.Value * powf(vFaces.size(), 2); s_flTotal = SDK::StdRandomFloat();
-		for (auto& tFace : vFaces)
+
+		// Multithreaded face processing
+		const int iFaceThreads = std::min((int)std::thread::hardware_concurrency(), (int)vFaces.size());
+		if (iFaceThreads > 1 && vFaces.size() > 2)
 		{
-			HandleFace(tFace, vSplashPoints, flDensity, flRadius, flCutoff, vTargetEye, vTargetCenter, vOrigin, m_tInfo, trace, filter);
+			std::vector<std::future<void>> vFaceFutures;
+			std::mutex mFaceMutex;
+			std::vector<std::vector<Setup_t>> vFaceThreadPoints(iFaceThreads);
+
+			for (int t = 0; t < iFaceThreads; t++)
+			{
+				vFaceFutures.emplace_back(std::async(std::launch::async, [&, t]()
+				{
+					CGameTrace threadTrace = {};
+					CTraceFilterWorldAndPropsOnly threadFilter = {};
+					int iStart = t * vFaces.size() / iFaceThreads;
+					int iEnd = (t + 1) * vFaces.size() / iFaceThreads;
+
+					for (int i = iStart; i < iEnd; i++)
+					{
+						HandleFace(vFaces[i], vFaceThreadPoints[t], flDensity, flRadius, flCutoff, vTargetEye, vTargetCenter, vOrigin, m_tInfo, threadTrace, threadFilter, &mFaceMutex);
+					}
+				}));
+			}
+
+			for (auto& future : vFaceFutures)
+				future.wait();
+
+			// Merge results
+			for (auto& vFacePoint : vFaceThreadPoints)
+				vSplashPoints.insert(vSplashPoints.end(), vFacePoint.begin(), vFacePoint.end());
+		}
+		else
+		{
+			// Single-threaded fallback
+			for (auto& tFace : vFaces)
+			{
+				HandleFace(tFace, vSplashPoints, flDensity, flRadius, flCutoff, vTargetEye, vTargetCenter, vOrigin, m_tInfo, trace, filter);
 //#if defined(SPLASH_DEBUG2) && defined(WORLD_DEBUG)
-//			F::World.DrawFace(tFace, DrawTypeEnum::Edges | DrawTypeEnum::Faces);
+//				F::World.DrawFace(tFace, DrawTypeEnum::Edges | DrawTypeEnum::Faces);
 //#endif
+			}
 		}
 	}
 	
@@ -1393,6 +1565,38 @@ bool CAimbotProjectile::TestAngle(const Vec3& vPoint, const Vec3& vAngles, int i
 	return bDidHit;
 }
 
+bool CAimbotProjectile::RunNeckbreaker(const Vec3& vPoint, float flPitch, float flYaw, int iSimTime, uint8_t iType, uint8_t iFlags, Vec3& vOutAngles)
+{
+	const int iAngleCount = 32; // Increased from 16 to 32 for better coverage
+	const float flAngleStep = 360.f / static_cast<float>(iAngleCount);
+
+	for (int i = 0; i < iAngleCount; i++)
+	{
+		const float flRoll = static_cast<float>(i) * flAngleStep;
+		const Vec3 vNeckbreakerAngles{ flPitch, flYaw, flRoll };
+
+		// Test if this angle works
+		bool bTestResult = false;
+		if (!m_tInfo.m_pProjectile)
+		{
+			bTestResult = TestAngle(vPoint, vNeckbreakerAngles, iSimTime, iType, iFlags, false);
+		}
+		else
+		{
+			Vec3 vTempAngles = vNeckbreakerAngles;
+			bTestResult = TestAngle(m_tInfo.m_pProjectile, vPoint, vTempAngles, iSimTime, iType, iFlags);
+		}
+
+		if (bTestResult)
+		{
+			vOutAngles = vNeckbreakerAngles;
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool CAimbotProjectile::HandlePoint(const Vec3& vOrigin, int iSimTime, float flPitch, float flYaw, float flTime, const Vec3& vPoint, uint8_t iType, uint8_t iFlags)
 {
 	bool bReturn = false;
@@ -1409,12 +1613,34 @@ bool CAimbotProjectile::HandlePoint(const Vec3& vOrigin, int iSimTime, float flP
 		iSimTime = std::ceil(flTime / I::GlobalVars->interval_per_tick); //TIME_TO_TICKS(flTime);
 	}
 
-	if (!m_tInfo.m_pProjectile
-		? TestAngle(vPoint, vAngles, iSimTime, iType, iFlags)
-		: TestAngle(m_tInfo.m_pProjectile, vPoint, vAngles, iSimTime, iType, iFlags))
+	// Try neckbreaker first for soldiers with primary slot weapons when attacking
+	if (Vars::Aimbot::Projectile::Neckbreak.Value && !m_tInfo.m_pProjectile && G::CurrentUserCmd->buttons & IN_ATTACK)
 	{
-		bReturn = m_iResult = true;
-		m_flTimeTo = flTime + m_tInfo.m_flLatency;
+		// Check if local player is soldier with primary slot
+		if (m_tInfo.m_pLocal && m_tInfo.m_pLocal->m_iClass() == TF_CLASS_SOLDIER && m_tInfo.m_pWeapon && m_tInfo.m_pWeapon->GetSlot() == 0)
+		{
+			Vec3 vNeckbreakAngles;
+			if (RunNeckbreaker(vPoint, flPitch, flYaw, iSimTime, iType, iFlags, vNeckbreakAngles))
+			{
+				vAngles = vNeckbreakAngles;
+				bReturn = m_iResult = true;
+				m_flTimeTo = flTime + m_tInfo.m_flLatency;
+			}
+		}
+	}
+
+	// If neckbreaker didn't work or isn't enabled, try normal angle test
+	if (!bReturn)
+	{
+		bool bAngleSuccess = !m_tInfo.m_pProjectile
+			? TestAngle(vPoint, vAngles, iSimTime, iType, iFlags)
+			: TestAngle(m_tInfo.m_pProjectile, vPoint, vAngles, iSimTime, iType, iFlags);
+
+		if (bAngleSuccess)
+		{
+			bReturn = m_iResult = true;
+			m_flTimeTo = flTime + m_tInfo.m_flLatency;
+		}
 	}
 	else if (!m_iResult && !m_tInfo.m_pProjectile)
 	{

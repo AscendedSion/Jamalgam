@@ -14,6 +14,8 @@
 #include "../Features/Visuals/FakeAngle/FakeAngle.h"
 #include "../Features/Spectate/Spectate.h"
 #include "../Features/AntiCheatCompatibility/AntiCheatCompatibility.h"
+#include "../Features/MovementDetections/MovementDetections.h"
+#include "../Features/MovementAssistant/MovementAssistant.h"
 
 static no_inline void UpdateInfo(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserCmd* pCmd)
 {
@@ -67,5 +69,9 @@ MAKE_HOOK(CHLClient_CreateMove, U::Memory.GetVirtual(I::Client, 21), void,
 	F::EnginePrediction.End(pLocal, pCmd);
 		F::Resolver.CreateMove();
 		F::NoSpreadHitscan.AskForPlayerPerf();
+		if (I::ClientState->m_NetChannel)
+			F::NoSpreadHitscan.OnPacket(I::ClientState->m_NetChannel);
+		F::MovementDetections.CreateMove(pLocal, pWeapon, pCmd);
+		F::MovementAssistant.CreateMove(pLocal, pWeapon, pCmd);
 	G::Choking = !*pSendPacket, G::LastUserCmd = pCmd;
 }

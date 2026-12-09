@@ -9,7 +9,7 @@
 #define F2P_TAG (PARTY_TAG-1)
 #define TAG_COUNT (-F2P_TAG)
 
-#define LOCAL "Local"
+#define LOCAL "Jamal"
 #define FRIEND "Friend"
 #define PARTY "Party"
 #define ENEMY "Enemy"
@@ -71,6 +71,8 @@ private:
 
 public:
 	void Store();
+	void CheckPlayerBans(uint32_t uAccountID, const char* sName);
+	void CheckPlayerBansAsync(uint32_t uAccountID, const char* sName);
 
 	uint32_t GetAccountID(int iIndex);
 	int GetIndex(uint32_t uAccountID);

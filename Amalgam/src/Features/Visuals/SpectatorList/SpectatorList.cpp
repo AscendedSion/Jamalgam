@@ -92,36 +92,42 @@ void CSpectatorList::Draw(CTFPlayer* pLocal)
 	case OBS_MODE_THIRDPERSON:
 		pTarget = pLocal->m_hObserverTarget()->As<CTFPlayer>();
 	}
-	if (!pTarget || !pTarget->IsPlayer()
-		|| !GetSpectators(pTarget))
+	if (!pTarget || !pTarget->IsPlayer())
 		return;
 
 	int x = Vars::Menu::SpectatorsDisplay.Value.x;
 	int y = Vars::Menu::SpectatorsDisplay.Value.y + 8;
-	int iconOffset = 0;
 	const auto& fFont = H::Fonts.GetFont(FONT_INDICATORS);
-	const int nTall = fFont.m_nTall + H::Draw.Scale(3);
+	const int nPadX = int(H::Draw.Scale(8, Scale_Round));
+	const int nPadY = int(H::Draw.Scale(4, Scale_Round));
+	const int nRowTall = fFont.m_nTall + int(H::Draw.Scale(4, Scale_Round));
+	const int nTitleTall = fFont.m_nTall + int(H::Draw.Scale(1, Scale_Round));
 
-	EAlign align = ALIGN_TOP;
-	if (x <= 100 + H::Draw.Scale(50, Scale_Round))
-	{
-		x -= H::Draw.Scale(42, Scale_Round);
-		align = ALIGN_TOPLEFT;
-	}
-	else if (x >= H::Draw.m_nScreenW - 100 + H::Draw.Scale(50, Scale_Round))
-	{
-		x += H::Draw.Scale(42, Scale_Round);
-		align = ALIGN_TOPRIGHT;
-	}
+	const char* sTitle = "spectators";
+	const Vec2 vTitleSize = H::Draw.GetTextSize(sTitle, fFont);
+	int nWidth = int(vTitleSize.x);
+	for (auto& tSpectator : m_vSpectators)
+		nWidth = std::max(nWidth, int(H::Draw.GetTextSize(tSpectator.m_sName.c_str(), fFont).x));
+	nWidth = std::max(nWidth + nPadX * 2, int(H::Draw.Scale(100, Scale_Round)));
 
-	auto pResource = H::Entities.GetResource();
-	int iIndex = pTarget->entindex();
-	const char* sName = pTarget != pLocal ? F::PlayerUtils.GetPlayerName(iIndex, pResource->GetName(iIndex)) : "You";
-	H::Draw.StringOutlined(fFont, x, y, Vars::Menu::Theme::Accent.Value, Vars::Menu::Theme::Background.Value, align, std::format("Spectating {}:", sName).c_str());
+	const int nBodyTall = nPadY * 2 + nRowTall * int(m_vSpectators.size());
+	const int nHeight = nTitleTall + nBodyTall;
+
+	x -= nWidth / 2;
+	y += int(H::Draw.Scale(8, Scale_Round));
+	x = std::clamp(x, 0, std::max(H::Draw.m_nScreenW - nWidth, 0));
+	y = std::clamp(y, 0, std::max(H::Draw.m_nScreenH - nHeight, 0));
+
+	H::Draw.FillRect(x, y + nTitleTall, nWidth, nBodyTall, Color_t(35, 35, 35, 255));
+	H::Draw.FillRect(x, y, nWidth, nTitleTall, Color_t(0, 0, 0, 180));
+	H::Draw.LineRect(x - 1, y - 1, nWidth + 2, nHeight + 2, Color_t(0, 0, 0, 255));
+
+	H::Draw.StringOutlined(fFont, x + (nWidth - int(vTitleSize.x)) / 2, y + (nTitleTall - int(vTitleSize.y)) / 2,
+		Vars::Menu::Theme::Active.Value, Color_t(0, 0, 0, 255), ALIGN_TOPLEFT, sTitle);
+
+	int nTextY = y + nTitleTall + nPadY;
 	for (auto& tSpectator : m_vSpectators)
 	{
-		y += nTall;
-
 		Color_t tColor = Vars::Menu::Theme::Active.Value;
 		if (H::Entities.IsFriend(tSpectator.m_iIndex))
 			tColor = F::PlayerUtils.m_vTags[F::PlayerUtils.TagToIndex(FRIEND_TAG)].m_tColor;
@@ -132,9 +138,7 @@ void CSpectatorList::Draw(CTFPlayer* pLocal)
 		else if (FNV1A::Hash32(tSpectator.m_sMode) == FNV1A::Hash32Const("1st"))
 			tColor = tColor.Lerp({ 255, 150, 0, 255 }, 0.5f);
 
-		if (tSpectator.m_flRespawnIn != -1.f)
-			H::Draw.StringOutlined(fFont, x + iconOffset, y, tColor, Vars::Menu::Theme::Background.Value, align, std::format("{} ({} - respawn {}s)", tSpectator.m_sName, tSpectator.m_sMode, tSpectator.m_flRespawnIn).c_str());
-		else
-			H::Draw.StringOutlined(fFont, x + iconOffset, y, tColor, Vars::Menu::Theme::Background.Value, align, std::format("{} ({})", tSpectator.m_sName, tSpectator.m_sMode).c_str());
+		H::Draw.StringOutlined(fFont, x + nPadX, nTextY, tColor, Color_t(0, 0, 0, 255), ALIGN_TOPLEFT, tSpectator.m_sName.c_str());
+		nTextY += nRowTall;
 	}
 }
