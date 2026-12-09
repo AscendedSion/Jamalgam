@@ -93,10 +93,10 @@ void CRender::LoadFonts()
 
 #ifndef AMALGAM_CUSTOM_FONTS
 
-	FontSmall = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(14), &tFontConfig);
-	FontRegular = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(15), &tFontConfig);
-	FontBold = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeuib.ttf)", H::Draw.Scale(15), &tFontConfig);
-	FontLarge = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\segoeui.ttf)", H::Draw.Scale(16), &tFontConfig);
+	FontSmall = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(12), &tFontConfig);
+	FontRegular = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(13), &tFontConfig);
+	FontBold = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahomabd.ttf)", H::Draw.Scale(13), &tFontConfig);
+	FontLarge = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(14), &tFontConfig);
 	FontMono = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\cour.ttf)", H::Draw.Scale(16), &tFontConfig); // windows mono font installed by default
 #else
 	FontSmall = io.Fonts->AddFontFromFileTTF(R"(C:\Windows\Fonts\tahoma.ttf)", H::Draw.Scale(12), &tFontConfig);

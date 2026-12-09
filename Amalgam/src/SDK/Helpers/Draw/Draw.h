@@ -117,6 +117,7 @@ public:
 	void RenderSphere(const Vector& vCenter, float flRadius, int nTheta, int nPhi, Color_t tColor, IMaterial* pMaterial);
 	void RenderSphere(const Vector& vCenter, float flRadius, int nTheta, int nPhi, Color_t tColor, bool bZBuffer = false);
 	void RenderWireframeSphere(const Vector& vCenter, float flRadius, int nTheta, int nPhi, Color_t tColor, bool bZBuffer = false);
+	void RenderText(const Vec3& vOrigin, const char* sText, Color_t tColor, const Font_t& tFont, bool bZBuffer = false);
 
 	int m_nScreenW = 0, m_nScreenH = 0;
 	VMatrix m_mWorldToProjection = {};

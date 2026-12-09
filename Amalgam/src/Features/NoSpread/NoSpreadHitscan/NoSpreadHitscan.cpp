@@ -906,6 +906,18 @@ void CNoSpreadHitscan::CreateMove()
 		return;
 	}
 
+	// GetWeaponSpread is a CTFWeaponBaseGun virtual, not a CTFWeaponBase virtual.
+	// Calling it on a melee/non-gun weapon indexes past that weapon's vtable and
+	// jumps into garbage, so bail out before any spread-only logic runs. The type
+	// can still be stale for a tick after a weapon switch, hence the added check
+	// on the actual weapon below.
+	if (G::PrimaryWeaponType != EWeaponType::HITSCAN)
+	{
+		if (m_phase != seed_phase_t::empty || m_pending)
+			Clear();
+		return;
+	}
+
 	PrePredict();
 
 	if (!ShouldRun())
@@ -915,7 +927,8 @@ void CNoSpreadHitscan::CreateMove()
 	if (!weapon)
 		return;
 
-	if (weapon->GetWeaponSpread() <= 0.0f)
+	const float stock_spread = SDK::GetStockWeaponSpread(weapon);
+	if (stock_spread <= 0.0f)
 		return;
 
 	const int base_bullets = weapon->GetBulletsPerShot();
@@ -924,7 +937,7 @@ void CNoSpreadHitscan::CreateMove()
 
 	const int bullets = std::min(base_bullets, MAX_BULLETS);
 
-	const float spread = WeaponSpread(weapon->GetWeaponSpread());
+	const float spread = WeaponSpread(stock_spread);
 
 	if (bullets < 1 || spread <= 0.0f)
 		return;
@@ -1051,7 +1064,7 @@ void CNoSpreadHitscan::Paint() const
 bool CNoSpreadHitscan::ShouldRun(CTFWeaponBase* pWeapon)
 {
 	if (pWeapon
-		? G::PrimaryWeaponType != EWeaponType::HITSCAN || pWeapon->GetWeaponSpread() <= 0.f
+		? G::PrimaryWeaponType != EWeaponType::HITSCAN || SDK::GetStockWeaponSpread(pWeapon) <= 0.f
 		: !Vars::Aimbot::General::NoSpread.Value || !I::EngineClient->IsInGame())
 		return false;
 

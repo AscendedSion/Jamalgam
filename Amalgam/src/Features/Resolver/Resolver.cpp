@@ -261,7 +261,7 @@ void CResolver::HitscanRan(CTFPlayer* pLocal, CTFPlayer* pTarget, CTFWeaponBase*
 	if (Vars::Resolver::AutoResolveHeadshotOnly.Value && (nHitbox != HITBOX_HEAD || !G::CanHeadshot))
 		return;
 
-	if (pWeapon->GetWeaponSpread())
+	if (SDK::GetStockWeaponSpread(pWeapon))
 	{
 		// check for perfect bullet
 		const float flTimeSinceLastShot = I::GlobalVars->curtime - pWeapon->m_flLastFireTime();

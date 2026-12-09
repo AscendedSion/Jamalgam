@@ -458,7 +458,7 @@ int CAimbotHitscan::CanHit(Target_t& tTarget, CTFPlayer* pLocal, CTFWeaponBase* 
 	int iReturn = false;
 
 	std::optional<Vec3> vPeekPos = std::nullopt;
-	if (Vars::Aimbot::Hitscan::PeekAmount.Value && pWeapon->GetWeaponSpread())
+	if (Vars::Aimbot::Hitscan::PeekAmount.Value && SDK::GetStockWeaponSpread(pWeapon))
 	{
 		switch (Vars::Aimbot::Hitscan::PeekCheck.Value)
 		{
@@ -854,7 +854,7 @@ void CAimbotHitscan::Run(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserCmd* pC
 				pCmd->buttons |= IN_ATTACK;
 			}
 
-			if (Vars::Aimbot::Hitscan::Modifiers.Value & Vars::Aimbot::Hitscan::ModifiersEnum::Tapfire && pWeapon->GetWeaponSpread() != 0.f && !pLocal->InCond(TF_COND_RUNE_PRECISION)
+			if (Vars::Aimbot::Hitscan::Modifiers.Value & Vars::Aimbot::Hitscan::ModifiersEnum::Tapfire && SDK::GetStockWeaponSpread(pWeapon) != 0.f && !pLocal->InCond(TF_COND_RUNE_PRECISION)
 				&& m_vEyePos.DistToSqr(tTarget.m_vPos) > powf(Vars::Aimbot::Hitscan::TapfireDistance.Value, 2))
 			{
 				const float flTimeSinceLastShot = (pLocal->m_nTickBase() * TICK_INTERVAL) - pWeapon->m_flLastFireTime();

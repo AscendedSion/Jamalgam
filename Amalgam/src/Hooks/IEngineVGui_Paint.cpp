@@ -15,7 +15,6 @@
 #include "../Features/Aimbot/AutoHeal/AutoHeal.h"
 #include "../Features/Debug/Debug.h"
 #include "../Features/Misc/Misc.h"
-#include "../Features/MovementDetections/MovementDetections.h"
 
 MAKE_HOOK(IEngineVGui_Paint, U::Memory.GetVirtual(I::EngineVGui, 14), void,
 	void* rcx, int iMode)
@@ -54,7 +53,6 @@ MAKE_HOOK(IEngineVGui_Paint, U::Memory.GetVirtual(I::EngineVGui, 14), void,
 			F::CritHack.Draw(pLocal);
 			F::Visuals.Watermark();
 			F::Debug.Draw(pLocal);
-			F::MovementDetections.Draw(pLocal);
 		}
 		H::Draw.End();
 	}

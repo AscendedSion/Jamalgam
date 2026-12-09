@@ -349,7 +349,7 @@ void CAutoHeal::GetDangers(CTFPlayer* pTarget, bool bVaccinator, float& flBullet
 			flMult = flBulletResist > 0.f ? 1.f - flBulletResist : flMult + flBulletResist;
 			flDamage *= flMult * (pWeapon ? SDK::AttribHookValue(1, "mult_dmg", pWeapon) : 1);
 
-			float flSpread = std::clamp(pWeapon->GetWeaponSpread(), 0.001f, 1.f);
+			float flSpread = std::clamp(SDK::GetStockWeaponSpread(pWeapon), 0.001f, 1.f);
 			float flMappedCount = Math::RemapVal(flDistance, 20 / flSpread, 100 / flSpread, iBulletCount, 1);
 			float flDamageInLatency = flDamage * flMappedCount * iShotsWithinTime;
 			float flDamageDanger = flDamageInLatency / iPlayerHealth;

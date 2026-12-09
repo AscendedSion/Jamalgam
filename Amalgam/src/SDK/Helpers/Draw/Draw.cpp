@@ -625,3 +625,19 @@ void CDraw::RenderWireframeSphere(const Vector& vCenter, float flRadius, int nTh
 
 	RenderSphere(vCenter, flRadius, nTheta, nPhi, tColor, pMaterial);
 }
+
+void CDraw::RenderText(const Vec3& vOrigin, const char* sText, Color_t tColor, const Font_t& tFont, bool bZBuffer)
+{
+	if (!tColor.a)
+		return;
+
+	Vec3 vScreen;
+	if (!SDK::W2S(vOrigin, vScreen))
+		return;
+
+	Vec2 vSize = GetTextSize(sText, tFont);
+	int x = static_cast<int>(vScreen.x - vSize.x / 2);
+	int y = static_cast<int>(vScreen.y);
+
+	StringOutlined(tFont, x, y, tColor, { 0, 0, 0, 255 }, ALIGN_TOP, sText);
+}

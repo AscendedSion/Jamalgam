@@ -558,6 +558,25 @@ EWeaponType SDK::GetWeaponType(CTFWeaponBase* pWeapon, EWeaponType* pSecondaryTy
 	return EWeaponType::HITSCAN;
 }
 
+// CTFWeaponBaseGun::GetWeaponSpread is a gun-only virtual (vtable slot 470). Only
+// guns have that slot; melee/non-gun vtables are shorter and reading it runs off
+// the end of the vtable into .rdata, which crashes. The weapon's slot can also
+// transiently read 0 while its weapon-info handle is being set up (the engine
+// returns a default info in that case), so GetWeaponType can briefly report a
+// melee weapon as HITSCAN. Read the stock spread out of the weapon info instead:
+// it needs no virtual call, and non-gun weapons simply return 0.
+float SDK::GetStockWeaponSpread(CTFWeaponBase* pWeapon)
+{
+	if (!pWeapon)
+		return 0.0f;
+
+	CTFWeaponInfo* pWeaponInfo = pWeapon->m_pWeaponInfo();
+	if (!pWeaponInfo)
+		return 0.0f;
+
+	return pWeaponInfo->GetWeaponData(TF_WEAPON_PRIMARY_MODE).m_flSpread;
+}
+
 void SDK::CanAttack(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, const CUserCmd* pCmd, bool& bPrimary, bool& bSecondary, bool& bReloading)
 {
 	bPrimary = bSecondary = bReloading = false;
