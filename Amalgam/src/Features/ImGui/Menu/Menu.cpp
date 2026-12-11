@@ -96,7 +96,7 @@ void CMenu::DrawMenu()
 			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flContentY - flBorder), vDrawPos + ImVec2(vWindowSize.x, flContentY), F::Render.Background2, 0.f);
 
 		// watermark
-		std::string sTitle = TruncateText(Vars::Menu::CheatTitle.Value, H::Draw.Scale(180), F::Render.FontBold);
+		std::string sTitle = TruncateText("Jamalgam", H::Draw.Scale(180), F::Render.FontBold);
 		float flTitleW = FCalcTextSize(sTitle.c_str(), F::Render.FontBold).x;
 		float flSearchW = H::Draw.Scale(130);
 		float flSearchX = vWindowSize.x - flTitleW - flSearchW - H::Draw.Scale(26);
@@ -4193,7 +4193,7 @@ void CMenu::Render()
 		ManageVars();
 		DrawMenu();
 
-		AddDraggable("Watermark", Vars::Menu::WatermarkDisplay, true, { H::Draw.Scale(140), H::Draw.Scale(130) });
+		AddDraggable("Jamalgam", Vars::Menu::WatermarkDisplay, true, { H::Draw.Scale(140), H::Draw.Scale(130) });
 		AddDraggable("Crit hack", Vars::Menu::CritsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::CritHack);
 		AddDraggable("Spectators", Vars::Menu::SpectatorsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Spectators);
 		AddDraggable("Conditions", Vars::Menu::ConditionsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Conditions);
