@@ -1176,7 +1176,7 @@ void CVisuals::Watermark()
 		{ "doubletap", sDoubletap, tDoubletapColor }
 	};
 
-	const char* sTitle = "jamalgam";
+	const char* sTitle = "Jamalgam";
 	const Vec2 vTitleSize = H::Draw.GetTextSize(sTitle, fFont);
 	int nWidth = int(vTitleSize.x);
 	for (auto& tRow : vRows)
