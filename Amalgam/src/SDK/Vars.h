@@ -168,7 +168,7 @@ public:
 NAMESPACE_BEGIN(Vars)
 	NAMESPACE_BEGIN(Menu)
 		CVar(CheatTitle, "Cheat title", std::string("Jamalgam"), VISUAL | DROPDOWN_AUTOUPDATE);
-		CVar(CheatTag, "Cheat tag", std::string("[JAMAL]"), VISUAL);
+		CVar(CheatTag, "Cheat tag", std::string("[jamal]"), VISUAL);
 		CVar(PrimaryKey, "Primary key", VK_INSERT, NOBIND);
 		CVar(SecondaryKey, "Secondary key", VK_F3, NOBIND);
 
@@ -181,7 +181,7 @@ NAMESPACE_BEGIN(Vars)
 			CritHack = 1 << 1, Spectators = 1 << 2, Conditions = 1 << 4, SeedPrediction = 1 << 5);
 
 		CVar(BindsDisplay, "Binds display", DragBox_t(100, 100), VISUAL | NOBIND);
-		CVar(WatermarkDisplay, "Watermark display", DragBox_t(), VISUAL | NOBIND);
+		CVar(InfoDisplay, "Watermark display", DragBox_t(), VISUAL | NOBIND);
 		CVar(TicksDisplay, "Ticks display", DragBox_t(), VISUAL | NOBIND);
 		CVar(CritsDisplay, "Crits display", DragBox_t(), VISUAL | NOBIND);
 		CVar(SpectatorsDisplay, "Spectators display", DragBox_t(), VISUAL | NOBIND);
@@ -404,6 +404,7 @@ NAMESPACE_BEGIN(Vars)
 			CVar(WhipTeam, "Whip team", false);
 
 			CVar(SwingTicks, "Swing ticks", 13, NOSAVE | DEBUGVAR | SLIDER_MIN, 0, 14);
+			CVar(SwingBacktrackTicks, "Swing backtrack ticks", 2, NOSAVE | DEBUGVAR | SLIDER_MIN, 0, 14);
 			CVar(SwingPredictLag, "Swing predict lag", true, NOSAVE | DEBUGVAR);
 			CVarEnum(SwingValidateMode, "Swing validate mode", 0, NOSAVE | DEBUGVAR, nullptr,
 				VA_LIST("Both", "Swing", "Simulated"),

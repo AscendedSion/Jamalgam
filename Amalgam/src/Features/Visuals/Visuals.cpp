@@ -1112,7 +1112,7 @@ void CVisuals::LocalAnimations(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserC
 	F::FakeAngle.Run(pLocal);
 }
 
-void CVisuals::Watermark()
+void CVisuals::InfoDisplay()
 {
 	if (!I::EngineClient || !I::EngineClient->IsInGame())
 		return;
@@ -1189,8 +1189,8 @@ void CVisuals::Watermark()
 	const int nBodyTall = nPadY * 2 + nRowTall * int(vRows.size());
 	const int nHeight = nTitleTall + nBodyTall;
 
-	int x = Vars::Menu::WatermarkDisplay.Value.x;
-	int y = Vars::Menu::WatermarkDisplay.Value.y + 8;
+	int x = Vars::Menu::InfoDisplay.Value.x;
+	int y = Vars::Menu::InfoDisplay.Value.y + 8;
 	x -= nWidth / 2;
 	y += int(H::Draw.Scale(8, Scale_Round));
 	x = std::clamp(x, 0, std::max(H::Draw.m_nScreenW - nWidth, 0));
@@ -1200,7 +1200,7 @@ void CVisuals::Watermark()
 	H::Draw.FillRect(x, y, nWidth, nTitleTall, Color_t(0, 0, 0, 180));
 	H::Draw.LineRect(x - 1, y - 1, nWidth + 2, nHeight + 2, Color_t(0, 0, 0, 255));
 
-	H::Draw.StringOutlined(fFont, x + (nWidth - int(vTitleSize.x)) / 2, y + (nTitleTall - int(vTitleSize.y)) / 2,
+	H::Draw.StringOutlined(fFont, x + nPadX, y + (nTitleTall - int(vTitleSize.y)) / 2 - 2,
 		Vars::Menu::Theme::Active.Value, Color_t(0, 0, 0, 255), ALIGN_TOPLEFT, sTitle);
 
 	int nTextY = y + nTitleTall + nPadY;

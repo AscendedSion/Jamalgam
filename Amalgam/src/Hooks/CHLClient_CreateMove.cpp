@@ -66,7 +66,7 @@ MAKE_HOOK(CHLClient_CreateMove, U::Memory.GetVirtual(I::Client, 21), void,
 		F::Visuals.LocalAnimations(pLocal, pWeapon, pCmd, *pSendPacket);
 	F::EnginePrediction.End(pLocal, pCmd);
 		F::Resolver.CreateMove();
-		F::NoSpreadHitscan.AskForPlayerPerf();
+		F::NoSpreadHitscan.Request();
 		if (I::ClientState->m_NetChannel)
 			F::NoSpreadHitscan.OnPacket(I::ClientState->m_NetChannel);
 	G::Choking = !*pSendPacket, G::LastUserCmd = pCmd;

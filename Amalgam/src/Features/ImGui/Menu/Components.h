@@ -1069,7 +1069,7 @@ namespace ImGui
 		return FTabs(vNewEntries, { pVar }, vSize, vPos, iFlags, vNewIcons, vAllTextOffset, vAllBarOffset, vSubTextOffset, vSubBarOffset, flBarSizeMod, flBarThickness);
 	}
 
-	inline bool FButton(const char* sLabel, int iFlags = FButtonEnum::None, ImVec2 vSize = { 0, 30 }, int iSizeOffset = 0, ImFont* pFont = nullptr, bool* pHovered = nullptr)
+	inline bool FButton(const char* sLabel, int iFlags = FButtonEnum::None, ImVec2 vSize = { 0, 15 }, int iSizeOffset = 0, ImFont* pFont = nullptr, bool* pHovered = nullptr)
 	{
 		if (pFont)
 			PushFont(pFont);

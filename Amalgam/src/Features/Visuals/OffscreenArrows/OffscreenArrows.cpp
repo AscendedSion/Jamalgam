@@ -41,12 +41,15 @@ void COffscreenArrows::DrawArrowTo(const Vec3& vFromPos, const Vec3& vToPos, Col
 		v2 = { 0, -flScale / 2 },
 		v3 = { -flScale * sqrt(3.f) / 2, 0 };
 
+	Color_t tFillColor = tColor;
+	tFillColor.a = byte(tColor.a * (100.f / 255.f));
+
 	H::Draw.FillPolygon(
 		{
 			{ { vPos.x + v1.x * flCos - v1.y * flSin, vPos.y + v1.y * flCos + v1.x * flSin } },
 			{ { vPos.x + v2.x * flCos - v2.y * flSin, vPos.y + v2.y * flCos + v2.x * flSin } },
 			{ { vPos.x + v3.x * flCos - v3.y * flSin, vPos.y + v3.y * flCos + v3.x * flSin } }
-		}, tColor
+		}, tFillColor
 	);
 
 	H::Draw.LinePolygon(

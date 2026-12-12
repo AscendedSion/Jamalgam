@@ -6,7 +6,7 @@
 #include "../../Ticks/Ticks.h"
 #include "../../Visuals/Visuals.h"
 #include "../../AntiCheatCompatibility/AntiCheatCompatibility.h"
-
+#include "../../Misc/Misc.h"
 static inline bool AimFriendlyBuilding(CBaseObject* pBuilding)
 {
 	if (!pBuilding->m_bMiniBuilding() && pBuilding->m_iUpgradeLevel() != 3 || pBuilding->m_iHealth() < pBuilding->m_iMaxHealth() || pBuilding->m_bHasSapper())
@@ -165,6 +165,18 @@ void CAimbotMelee::UpdateInfo(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserCm
 			}
 			if (m_iDoubletapTicks && Vars::Doubletap::AntiWarp.Value && pLocal->m_hGroundEntity())
 				F::Ticks.AntiWarp(pLocal, pCmd->viewangles.y, tMoveStorage.m_MoveData.m_flForwardMove, tMoveStorage.m_MoveData.m_flSideMove, iMax - i - 1);
+			//credits: daily
+			if (bSwung && Vars::Misc::Movement::FastStop.Value && !(pCmd->buttons & (IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT)))
+			{
+				G::DummyCmd.viewangles = Vec3{ pCmd->viewangles };
+				G::DummyCmd.forwardmove = G::DummyCmd.sidemove;
+				G::DummyCmd.sidemove = pCmd->sidemove;
+				G::DummyCmd.buttons = pCmd->buttons;
+				F::Misc.RunPost(pLocal, &G::DummyCmd);
+
+				tMoveStorage.m_MoveData.m_flForwardMove = G::DummyCmd.forwardmove;
+				tMoveStorage.m_MoveData.m_flSideMove = G::DummyCmd.sidemove;
+			}
 
 			F::MoveSim.RunTick(tMoveStorage);
 
@@ -351,6 +363,16 @@ int CAimbotMelee::CanHit(Target_t& tTarget, CTFPlayer* pLocal, CTFWeaponBase* pW
 			vRecords.push_back(&tRecord);
 		for (auto iTimeMod : vTimeMods)
 			vRecords = F::Backtrack.GetValidRecords(vRecords, pLocal, true, -TICKS_TO_TIME(iTimeMod));
+
+		// While deciding whether to swing, the eye position is the one at the smack, so a target position is only
+		// reachable at the smack if it is near the newest predicted one. An older one (an earlier predicted tick or a
+		// current backtrack record) only lands if the smack backtracks the target ~180 ms, right at the edge of the window
+		// and the server's limit; chasing a fleeing target swung on exactly those and fell short.
+		if (m_iSimulatedTicks && !vSimRecords.empty())
+		{
+			const float flOldest = vSimRecords.front().m_flSimTime - TICKS_TO_TIME(Vars::Aimbot::Melee::SwingBacktrackTicks.Value);
+			std::erase_if(vRecords, [&](const TickRecord* pRecord) { return pRecord->m_flSimTime < flOldest; });
+		}
 		if (vRecords.empty())
 			return false;
 	}

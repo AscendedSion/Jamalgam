@@ -95,8 +95,7 @@ void CMenu::DrawMenu()
 		if (bHasSubTabs)
 			pDrawList->AddRectFilled(vDrawPos + ImVec2(0, flContentY - flBorder), vDrawPos + ImVec2(vWindowSize.x, flContentY), F::Render.Background2, 0.f);
 
-		// watermark
-		std::string sTitle = TruncateText(Vars::Menu::CheatTitle.Value, H::Draw.Scale(180), F::Render.FontBold);
+		std::string sTitle = TruncateText("Jamalgam", H::Draw.Scale(180), F::Render.FontBold);
 		float flTitleW = FCalcTextSize(sTitle.c_str(), F::Render.FontBold).x;
 		float flSearchW = H::Draw.Scale(130);
 		float flSearchX = vWindowSize.x - flTitleW - flSearchW - H::Draw.Scale(26);
@@ -461,6 +460,7 @@ void CMenu::MenuAimbot(int iTab)
 							FToggle(Vars::Aimbot::Melee::SwingPredictLag, FToggleEnum::Right);
 							FDropdown(Vars::Aimbot::Melee::SwingValidateMode, FDropdownEnum::Left);
 							FDropdown(Vars::Aimbot::Melee::BackstabFlags, FDropdownEnum::Right);
+							FSlider(Vars::Aimbot::Melee::SwingBacktrackTicks, FSliderEnum::Left);
 
 							EndPopup();
 						}
@@ -825,7 +825,7 @@ void CMenu::MenuVisuals(int iTab)
 
 				PushDisabled(Disabled || sStaticName.empty());
 				{
-					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 40 }))
+					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 18 }))
 					{
 						F::Groups.m_vGroups.emplace_back(sStaticName);
 						sStaticName.clear();
@@ -1868,7 +1868,7 @@ void CMenu::MenuLogs(int iTab)
 			if (BeginWidgetTable(0, vTable))
 			{
 				FSDropdown("Name", &tTag.m_sName, {}, FDropdownEnum::Left | FSDropdownEnum::AutoUpdate, -10);
-				FColorPicker("Color", &tTag.m_tColor, FColorPickerEnum::SameLine, {}, { H::Draw.Scale(10), H::Draw.Scale(40) });
+				FColorPicker("Color", &tTag.m_tColor, FColorPickerEnum::SameLine, {}, { H::Draw.Scale(10), H::Draw.Scale(18) });
 
 				PushDisabled(iID == DEFAULT_TAG || iID == IGNORED_TAG);
 				{
@@ -1899,13 +1899,13 @@ void CMenu::MenuLogs(int iTab)
 				SetCursorPos({ GetWindowWidth() - H::Draw.Scale(95), 0 });
 				PushDisabled(tTag.m_sName.empty());
 				{
-					bCreate = FButton(iID != -1 ? ICON_MD_SETTINGS : ICON_MD_ADD, FButtonEnum::None, { 40, 40 }, 0, F::Render.IconFont);
+					bCreate = FButton(iID != -1 ? ICON_MD_SETTINGS : ICON_MD_ADD, FButtonEnum::None, { 30, 30 }, 0, F::Render.IconFont);
 				}
 				PopDisabled();
 
 				// clear button
 				SetCursorPos({ GetWindowWidth() - H::Draw.Scale(47), 0 });
-				bClear = FButton(ICON_MD_CLEAR, FButtonEnum::None, { 40, 40 }, 0, F::Render.IconFont);
+				bClear = FButton(ICON_MD_CLEAR, FButtonEnum::None, { 30, 30 }, 0, F::Render.IconFont);
 
 				if (bCreate)
 				{
@@ -2158,7 +2158,7 @@ void CMenu::MenuLogs(int iTab)
 						fStream.close();
 
 						SDK::SetClipboard(sString);
-						SDK::Output("Amalgam", "Copied playerlist to clipboard", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
+						SDK::Output("jamal", "Copied playerlist to clipboard", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
 					}
 				}
 
@@ -2259,7 +2259,7 @@ void CMenu::MenuLogs(int iTab)
 						}
 						catch (...)
 						{
-							SDK::Output("Amalgam", "Failed to import playerlist", ERROR_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_CANCEL);
+							SDK::Output("jamal", "Failed to import playerlist", ERROR_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_CANCEL);
 						}
 					}
 
@@ -2320,7 +2320,7 @@ void CMenu::MenuLogs(int iTab)
 							}
 
 							F::PlayerUtils.m_bSave = true;
-							SDK::Output("Amalgam", "Imported playerlist", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
+							SDK::Output("jamal", "Imported playerlist", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
 
 							CloseCurrentPopup();
 						}
@@ -2351,11 +2351,11 @@ void CMenu::MenuLogs(int iTab)
 							F::Configs.m_sCorePath + std::format("Backup{}.json", iBackupCount + 1),
 							std::filesystem::copy_options::overwrite_existing
 						);
-						SDK::Output("Amalgam", "Saved backup playerlist", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
+						SDK::Output("jamal", "Saved backup playerlist", INFO_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_INFO);
 					}
 					catch (...)
 					{
-						SDK::Output("Amalgam", "Failed to backup playerlist", ERROR_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_CANCEL);
+						SDK::Output("jamal", "Failed to backup playerlist", ERROR_COLOR, OUTPUT_CONSOLE | OUTPUT_TOAST | OUTPUT_MENU | OUTPUT_DEBUG, ICON_MD_CANCEL);
 					}
 				}
 			}
@@ -2557,10 +2557,10 @@ void CMenu::MenuSettings(int iTab)
 				auto sType = !bVisual ? "Config" : "Visual";
 				bool bNoSave = GetAsyncKeyState(VK_SHIFT) & 0x8000;
 
-				FSDropdown("Name", &sStaticName, {}, FSDropdownEnum::AutoUpdate, -H::Draw.Unscale(FCalcTextSize("CREATE").x + H::Draw.Scale(40)) - 44);
+				FSDropdown("Name", &sStaticName, {}, FSDropdownEnum::AutoUpdate, -H::Draw.Unscale(FCalcTextSize("Create").x + H::Draw.Scale(40)) - 44);
 				PushDisabled(sStaticName.empty());
 				{
-					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 40 }))
+					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 15 }))
 					{
 						if (!std::filesystem::exists(sPath + sStaticName))
 						{
@@ -2574,7 +2574,7 @@ void CMenu::MenuSettings(int iTab)
 				}
 				PopDisabled();
 
-				if (FButton(ICON_MD_FOLDER, FButtonEnum::Fit | FButtonEnum::SameLine, { 40, 40 }, 0, F::Render.IconFont))
+				if (FButton(ICON_MD_FOLDER, FButtonEnum::Fit | FButtonEnum::SameLine, { 30, 30 }, 0, F::Render.IconFont))
 					ShellExecuteA(NULL, NULL, sPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 
 				pRowSizes->clear();
@@ -2766,7 +2766,7 @@ void CMenu::MenuSettings(int iTab)
 				FSDropdown("Name", &tBind.m_sName, {}, FDropdownEnum::Left | FSDropdownEnum::AutoUpdate);
 				{
 					auto sParent = bParent ? "..." : tBind.m_iParent != DEFAULT_BIND && tBind.m_iParent < F::Binds.m_vBinds.size() ? F::Binds.m_vBinds[tBind.m_iParent].m_sName : "None";
-					if (FButton(std::format("Parent: {}", sParent).c_str(), FButtonEnum::Right | FButtonEnum::SameLine | FButtonEnum::NoUpper, { 0, 40 }))
+					if (FButton(std::format("Parent: {}", sParent).c_str(), FButtonEnum::Right | FButtonEnum::SameLine | FButtonEnum::NoUpper, { 0, 15 }))
 						bParent = 2;
 				}
 				FDropdown("Type", &tBind.m_iType, { "Key", "Class", "Weapon type", "Item slot", "Misc" }, {}, FDropdownEnum::Left);
@@ -2787,7 +2787,7 @@ void CMenu::MenuSettings(int iTab)
 				tBind.m_bNot = iNot;
 				FDropdown("Visibility", &tBind.m_iVisibility, { "Always", "While active", "Hidden" }, {}, FDropdownEnum::Right);
 				if (tBind.m_iType == 0)
-					FKeybind("Key", tBind.m_iKey, FButtonEnum::None, { Vars::Menu::PrimaryKey[DEFAULT_BIND], Vars::Menu::SecondaryKey[DEFAULT_BIND] }, { 0, 40 }, -96);
+					FKeybind("Key", tBind.m_iKey, FButtonEnum::None, { Vars::Menu::PrimaryKey[DEFAULT_BIND], Vars::Menu::SecondaryKey[DEFAULT_BIND] }, { 0, 15 }, -96);
 
 				// create/modify button
 				bool bCreate = false, bClear = false, bParent = true;
@@ -2798,13 +2798,13 @@ void CMenu::MenuSettings(int iTab)
 				PushDisabled(!bParent || !(tBind.m_iType == BindEnum::Key ? tBind.m_iKey : true));
 				{
 					bool bMatch = iBind != DEFAULT_BIND && F::Binds.m_vBinds.size() > iBind;
-					bCreate = FButton(bMatch ? ICON_MD_SETTINGS : ICON_MD_ADD, FButtonEnum::None, { 40, 40 }, 0, F::Render.IconFont);
+					bCreate = FButton(bMatch ? ICON_MD_SETTINGS : ICON_MD_ADD, FButtonEnum::None, { 30, 30 }, 0, F::Render.IconFont);
 				}
 				PopDisabled();
 
 				// clear button
 				SetCursorPos({ GetWindowWidth() - H::Draw.Scale(48), H::Draw.Scale(48) });
-				bClear = FButton(ICON_MD_CLEAR, FButtonEnum::None, { 40, 40 }, 0, F::Render.IconFont);
+				bClear = FButton(ICON_MD_CLEAR, FButtonEnum::None, { 30, 30 }, 0, F::Render.IconFont);
 
 				if (bCreate)
 					F::Binds.AddBind(iBind, tBind);
@@ -3164,7 +3164,7 @@ void CMenu::MenuSettings(int iTab)
 				FSDropdown("Name", &sStaticName, {}, FSDropdownEnum::AutoUpdate, -H::Draw.Unscale(FCalcTextSize("CREATE").x + H::Draw.Scale(40)) - 44);
 				PushDisabled(sStaticName.empty());
 				{
-					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 40 }))
+					if (FButton("Create", FButtonEnum::Fit | FButtonEnum::SameLine, { 0, 15 }))
 					{
 						F::Materials.AddMaterial(sStaticName.c_str());
 						sStaticName.clear();
@@ -3172,7 +3172,7 @@ void CMenu::MenuSettings(int iTab)
 				}
 				PopDisabled();
 
-				if (FButton(ICON_MD_FOLDER, FButtonEnum::Fit | FButtonEnum::SameLine, { 40, 40 }, 0, F::Render.IconFont))
+				if (FButton(ICON_MD_FOLDER, FButtonEnum::Fit | FButtonEnum::SameLine, { 30, 30 }, 0, F::Render.IconFont))
 					ShellExecuteA(NULL, NULL, F::Configs.m_sMaterialsPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 
 				std::vector<Material_t> vMaterials;
@@ -4014,7 +4014,7 @@ void CMenu::DrawBinds()
 	if (tDragBox != tOld)
 		SetNextWindowPos({ float(tDragBox.x), float(tDragBox.y) }, ImGuiCond_Always);
 
-	const char* szTitle = "Keybinds";
+	const char* szTitle = "keybinds";
 	float flRowHeight = H::Draw.Scale(19.0f);
 	float flPadX = H::Draw.Scale(8.0f);
 	float flHeaderHeight = H::Draw.Scale(17.0f);
@@ -4024,7 +4024,7 @@ void CMenu::DrawBinds()
 	float flTitleWidth = FCalcTextSize(szTitle).x + flPadX * 2.0f;
 	for (auto& [sName, sType, sInfo, iBind, tBind] : vInfo)
 	{
-		std::string sStatus = tBind.m_bActive ? "[On]" : "[Off]";
+		std::string sStatus = tBind.m_bActive ? "enabled" : "disabled";
 		flNameWidth = std::max(flNameWidth, FCalcTextSize(sName).x);
 		flStateWidth = std::max(flStateWidth, FCalcTextSize(sStatus.c_str()).x);
 	}
@@ -4035,12 +4035,17 @@ void CMenu::DrawBinds()
 	float flWidth = std::max({ flTitleWidth, flNameWidth + flStateWidth + flGap + flButtonsWidth + flPadX * 2.0f, H::Draw.Scale(150.0f) });
 	float flHeight = flHeaderHeight + H::Draw.Scale(4.0f) + flRowHeight * vInfo.size() + H::Draw.Scale(4.0f);
 
+	ImU32 uMainBg = IM_COL32(29, 29, 29, 255);
+	ImU32 uHeaderBg = IM_COL32(0, 0, 0, 180);
+	ImU32 uOutlineCol = IM_COL32(0, 0, 0, 255);
+
 	SetNextWindowSize({ flWidth, flHeight }, ImGuiCond_Always);
 	PushStyleVar(ImGuiStyleVar_WindowMinSize, { H::Draw.Scale(40), H::Draw.Scale(40) });
 	PushStyleVar(ImGuiStyleVar_WindowPadding, { 0.f, 0.f });
 	PushStyleVar(ImGuiStyleVar_WindowRounding, H::Draw.Scale(0.f));
-	PushStyleColor(ImGuiCol_WindowBg, F::Render.Background1.Value);
-	PushStyleColor(ImGuiCol_Border, F::Render.Background2.Value);
+	PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+	PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+	PushStyleColor(ImGuiCol_Border, uOutlineCol);
 
 	ImGuiWindowFlags eFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings;
 	if (!m_bIsOpen)
@@ -4055,16 +4060,26 @@ void CMenu::DrawBinds()
 		if (m_bIsOpen)
 			FSet(Vars::Menu::BindsDisplay, tDragBox);
 
-		ImU32 uHeaderBg = ImGui::GetColorU32(F::Render.Background1.Value);
-		ImU32 uBorderCol = ImGui::GetColorU32(F::Render.Background2.Value);
-		pDrawList->AddRectFilled(vWindowPos, { vWindowPos.x + flWidth, vWindowPos.y + flHeaderHeight }, uHeaderBg, H::Draw.Scale(2.0f), ImDrawFlags_RoundCornersTop);
-		pDrawList->AddRect(vWindowPos, { vWindowPos.x + flWidth, vWindowPos.y + flHeight }, uBorderCol, H::Draw.Scale(2.0f));
-		pDrawList->AddLine({ vWindowPos.x, vWindowPos.y + flHeaderHeight }, { vWindowPos.x + flWidth, vWindowPos.y + flHeaderHeight }, uBorderCol, 1.0f);
+		// Opaque body below header (29, 29, 29, 255)
+		pDrawList->AddRectFilled(
+			{ vWindowPos.x, vWindowPos.y + flHeaderHeight },
+			{ vWindowPos.x + flWidth, vWindowPos.y + flHeight },
+			uMainBg,
+			H::Draw.Scale(0.0f)
+		);
 
-		PushFont(F::Render.FontRegular);
-		float flCenteredTitleX = (flWidth - FCalcTextSize(szTitle).x) * 0.5f;
-		float flCenteredTitleY = (flHeaderHeight - FCalcTextSize(szTitle).y) * 0.5f;
-		SetCursorPos({ flCenteredTitleX, flCenteredTitleY });
+		// Semi-transparent header (0, 0, 0, 180)
+		pDrawList->AddRectFilled(
+			vWindowPos,
+			{ vWindowPos.x + flWidth, vWindowPos.y + flHeaderHeight },
+			uHeaderBg,
+			H::Draw.Scale(0.0f)
+		);
+
+		PushFont(F::Render.FontSmall);
+		float flTitleX = flPadX;
+		float flTitleY = (flHeaderHeight - FCalcTextSize(szTitle).y) * 0.5f;
+		SetCursorPos({ flTitleX, flTitleY });
 		PushStyleColor(ImGuiCol_Text, ImVec4(0.88f, 0.88f, 0.88f, 0.95f));
 		FText(szTitle);
 		PopStyleColor();
@@ -4074,7 +4089,7 @@ void CMenu::DrawBinds()
 		for (auto& [sName, sType, sInfo, iBind, tBind] : vInfo)
 		{
 			float flRowY = flListStart + flRowHeight * i;
-			std::string sStatus = tBind.m_bActive ? "[On]" : "[Off]";
+			std::string sStatus = tBind.m_bActive ? "enabled" : "disabled";
 			float flStatusW = FCalcTextSize(sStatus.c_str()).x;
 
 			if (m_bIsOpen)
@@ -4152,10 +4167,13 @@ void CMenu::DrawBinds()
 		}
 		PopFont();
 
+		// 1px black outline around the entire binds window
+		pDrawList->AddRect(vWindowPos, { vWindowPos.x + flWidth, vWindowPos.y + flHeight }, uOutlineCol, H::Draw.Scale(2.0f), 0, 1.0f);
+
 		End();
 	}
 	PopStyleColor(2);
-	PopStyleVar(3);
+	PopStyleVar(4);
 }
 #pragma endregion
 
@@ -4193,7 +4211,7 @@ void CMenu::Render()
 		ManageVars();
 		DrawMenu();
 
-		AddDraggable("Watermark", Vars::Menu::WatermarkDisplay, true, { H::Draw.Scale(140), H::Draw.Scale(130) });
+		AddDraggable("Info window", Vars::Menu::InfoDisplay, true, { H::Draw.Scale(140), H::Draw.Scale(130) });
 		AddDraggable("Crit hack", Vars::Menu::CritsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::CritHack);
 		AddDraggable("Spectators", Vars::Menu::SpectatorsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Spectators);
 		AddDraggable("Conditions", Vars::Menu::ConditionsDisplay, FGet(Vars::Menu::Indicators) & Vars::Menu::IndicatorsEnum::Conditions);

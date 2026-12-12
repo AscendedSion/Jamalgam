@@ -51,7 +51,7 @@ MAKE_HOOK(IEngineVGui_Paint, U::Memory.GetVirtual(I::EngineVGui, 14), void,
 			F::PlayerConditions.Draw(pLocal);
 			F::SpectatorList.Draw(pLocal);
 			F::CritHack.Draw(pLocal);
-			F::Visuals.Watermark();
+			F::Visuals.InfoDisplay();
 			F::Debug.Draw(pLocal);
 		}
 		H::Draw.End();

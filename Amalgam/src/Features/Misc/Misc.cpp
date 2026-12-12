@@ -669,7 +669,7 @@ void CMisc::DoKillSay(int iVictim)
 			"i cant tell if ur cfg is bad or if its just your pasta hack hhhhh\n"
 			"nice cfg dog, usell?\n"
 			"LIFEEEEHAAAACK BITCH! (◣_◢)\n"
-			"[JAMAL] pwned {victim} using dynamic resolver\n"
+			"jamal pwned {victim} using dynamic resolver\n"
 			"f10 + enter to enable speedhack btw\n"
 			"quit game now, ur never winning hhhhh\n";
 		LoadLines("killsay.txt", m_vKillSayLines, szDefaultContent);

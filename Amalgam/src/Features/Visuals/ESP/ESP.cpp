@@ -806,19 +806,24 @@ void CESP::DrawPlayers()
 		for (auto& [iMode, flPercent, tColor, tOverfill, bAdjust] : tCache.m_vBars)
 		{
 			auto fDrawBar = [&](int x, int y, int w, int h, EAlign eAlign = ALIGN_LEFT)
-			{
-				H::Draw.FillRect(x, y, w, h, { 0, 0, 0, 140 });
-				H::Draw.LineRect(x, y, w, h, { 0, 0, 0, 255 });
-
-				if (flPercent > 1.f)
 				{
-					H::Draw.FillRectPercent(x, y, w, h, 1.f, tColor, { 0, 0, 0, 255 }, eAlign, bAdjust);
-					H::Draw.FillRectPercent(x, y, w, h, flPercent - 1.f, tOverfill, { 0, 0, 0, 0 }, eAlign, bAdjust);
-				}
-				else
-					H::Draw.FillRectPercent(x, y, w, h, flPercent, tColor, { 0, 0, 0, 255 }, eAlign, bAdjust);
+					// 1. Background across the full inner bar bounds (x, y, w, h)
+					H::Draw.FillRect(x, y, w, h, { 0, 0, 0, 140 });
 
-			};
+					// 2. Filled percentage portion inside (x, y, w, h)
+					if (flPercent > 1.f)
+					{
+						H::Draw.FillRectPercent(x, y, w, h, 1.f, tColor, { 0, 0, 0, 0 }, eAlign, true);
+						H::Draw.FillRectPercent(x, y, w, h, flPercent - 1.f, tOverfill, { 0, 0, 0, 0 }, eAlign, true);
+					}
+					else if (flPercent > 0.f)
+					{
+						H::Draw.FillRectPercent(x, y, w, h, flPercent, tColor, { 0, 0, 0, 0 }, eAlign, true);
+					}
+
+					// 3. 1px black outline outside the bar so the background keeps its full w x h size
+					H::Draw.LineRect(x - 1, y - 1, w + 2, h + 2, { 0, 0, 0, 255 });
+				};
 			
 			int iSpace = H::Draw.Scale(4);
 			int iThickness = H::Draw.Scale(2, Scale_Round);
@@ -840,8 +845,8 @@ void CESP::DrawPlayers()
 			switch (iMode)
 			{
 			case ALIGN_TOP:
-				H::Draw.String(fFont, m, t - tOffset, tColor, ALIGN_BOTTOM, sText.c_str());
-				tOffset += nTall;
+				H::Draw.StringOutlined(fFont, m, t - tOffset, tColor, tOutline, ALIGN_BOTTOM, sText.c_str());
+				tOffset += nTall - 2;
 				break;
 			case ALIGN_BOTTOM:
 			{
@@ -907,6 +912,8 @@ void CESP::DrawBuildings()
 		return;
 
 	const auto& fFont = H::Fonts.GetFont(FONT_ESP);
+	const auto& fFontSmall = H::Fonts.GetFont(FONT_ESP_SMALL);
+	const int nTall2 = fFontSmall.m_nTall + H::Draw.Scale(2);
 	const int nTall = fFont.m_nTall + H::Draw.Scale(2);
 	for (auto& [pEntity, tCache] : m_mBuildingCache)
 	{
@@ -957,22 +964,33 @@ void CESP::DrawBuildings()
 			switch (iMode)
 			{
 			case ALIGN_TOP:
-				H::Draw.String(fFont, m, t - tOffset, tColor, ALIGN_BOTTOM, sText.c_str());
+				H::Draw.StringOutlined(fFont, m, t - tOffset, tColor, tOutline, ALIGN_BOTTOM, sText.c_str());
 				tOffset += nTall;
 				break;
 			case ALIGN_BOTTOM:
-				H::Draw.String(fFont, m, b + bOffset, tColor, ALIGN_TOP, sText.c_str());
-				bOffset += nTall;
+			{
+				std::string sUpper = sText;
+				std::transform(sUpper.begin(), sUpper.end(), sUpper.begin(),
+					[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+
+				H::Draw.StringOutlined(fFontSmall, m, b + bOffset, tColor, tOutline, ALIGN_TOP, sUpper.c_str());
+				bOffset += nTall2;
 				break;
+			}
 			case ALIGN_LEFT:
-				H::Draw.String(fFont, l - lOffset, y - H::Draw.Scale(2) + h - h * std::min(tCache.m_flHealth, 1.f), tColor, ALIGN_TOPRIGHT, sText.c_str());
+				H::Draw.StringOutlined(fFontSmall, l - lOffset + 3, y - H::Draw.Scale(2) + h - h * std::min(tCache.m_flHealth, 1.f), tColor, tOutline, ALIGN_TOPRIGHT, std::format("{}", sText).c_str());
 				break;
-			case ALIGN_TOPRIGHT:
-				H::Draw.String(fFont, r, y - H::Draw.Scale(2) + rOffset, tColor, ALIGN_TOPLEFT, sText.c_str());
-				rOffset += nTall;
+			case ALIGN_TOPRIGHT: {
+				std::string sUpper = sText;
+				std::transform(sUpper.begin(), sUpper.end(), sUpper.begin(),
+					[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+
+				H::Draw.StringOutlined(fFontSmall, r, y - H::Draw.Scale(2) + rOffset, tColor, tOutline, ALIGN_TOPLEFT, sUpper.c_str());
+				rOffset += nTall2;
 				break;
+			}
 			case ALIGN_BOTTOMRIGHT:
-				H::Draw.String(fFont, r, y + h, tColor, ALIGN_TOPLEFT, sText.c_str());
+				H::Draw.StringOutlined(fFontSmall, r, y + h, tColor, tOutline, ALIGN_TOPLEFT, std::format("{}", sText).c_str());
 				break;
 			}
 		}
@@ -987,6 +1005,8 @@ void CESP::DrawWorld()
 		return;
 
 	const auto& fFont = H::Fonts.GetFont(FONT_ESP);
+	const auto& fFontSmall = H::Fonts.GetFont(FONT_ESP_SMALL);
+	const int nTall2 = fFontSmall.m_nTall + H::Draw.Scale(2);
 	const int nTall = fFont.m_nTall + H::Draw.Scale(2);
 	for (auto& [pEntity, tCache] : m_mEntityCache)
 	{
@@ -1008,17 +1028,28 @@ void CESP::DrawWorld()
 			switch (iMode)
 			{
 			case ALIGN_TOP:
-				H::Draw.String(fFont, m, t - tOffset, tColor, ALIGN_BOTTOM, sText.c_str());
+				H::Draw.StringOutlined(fFont, m, t - tOffset, tColor, tOutline, ALIGN_BOTTOM, sText.c_str());
 				tOffset += nTall;
 				break;
 			case ALIGN_BOTTOM:
-				H::Draw.String(fFont, m, b + bOffset, tColor, ALIGN_TOP, sText.c_str());
-				bOffset += nTall;
+			{
+				std::string sUpper = sText;
+				std::transform(sUpper.begin(), sUpper.end(), sUpper.begin(),
+					[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+
+				H::Draw.StringOutlined(fFontSmall, m, b + bOffset, tColor, tOutline, ALIGN_TOP, sUpper.c_str());
+				bOffset += nTall2;
 				break;
-			case ALIGN_TOPRIGHT:
-				H::Draw.String(fFont, r, y - H::Draw.Scale(2) + rOffset, tColor, ALIGN_TOPLEFT, sText.c_str());
-				rOffset += nTall;
+			}
+			case ALIGN_TOPRIGHT: {
+				std::string sUpper = sText;
+				std::transform(sUpper.begin(), sUpper.end(), sUpper.begin(),
+					[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+
+				H::Draw.StringOutlined(fFontSmall, r, y - H::Draw.Scale(2) + rOffset, tColor, tOutline, ALIGN_TOPLEFT, sUpper.c_str());
+				rOffset += nTall2;
 				break;
+			}
 			}
 		}
 	}

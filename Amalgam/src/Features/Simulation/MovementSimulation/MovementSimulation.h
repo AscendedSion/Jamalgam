@@ -13,7 +13,9 @@ struct MoveStorage
 	byte* m_pData = nullptr;
 
 	float m_flAverageYaw = 0.f;
+	int m_iTurnTicks = 0; // ticks m_flAverageYaw is still applied for, a measured turn is not extrapolated forever
 	bool m_bBunnyHop = false;
+	bool m_bPredictedBunnyHop = false; // a networked player whose history shows bunny hops: keeps jumping and air strafing through landings
 
 	// strafe phase prediction, used when a player keeps reversing their strafe direction
 	float m_flStrafeYaw = 0.f; // signed turn rate of the current strafe phase

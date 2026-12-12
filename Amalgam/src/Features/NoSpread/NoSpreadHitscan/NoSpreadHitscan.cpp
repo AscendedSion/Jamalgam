@@ -137,31 +137,30 @@ void CNoSpreadHitscan::PrePredict()
 
 void CNoSpreadHitscan::Request()
 {
-	if (!I::ClientState->m_NetChannel)
-		return;
-
-	if (!Vars::Aimbot::General::NoSpread.Value || !UsesClockSeed())
+	if (!I::ClientState->m_NetChannel || !ShouldRun() || !UsesClockSeed())
 		return;
 
 	const double now = SDK::PlatFloatTime();
 
+	// A lost response must not stall sampling forever
+	if (m_bWaitingForPlayerPerf && now - m_dRequestTime < 2.0)
+		return;
+
 	// Dynamic cadence based on sync state
 	const double base = Synced() && m_rejected == 0 ? 0.79 : 0.37;
-	const int sequence = I::ClientState->lastoutgoingcommand + I::ClientState->chokedcommands;
-	const double period = m_pending ? 2.0 : base + static_cast<double>(sequence % 16) * 0.011;
-
+	const double period = base + static_cast<double>(I::ClientState->lastoutgoingcommand % 16) * 0.011;
 	if (now - m_request_time < period)
 		return;
 
-	// Request playerperf
-	if (!m_bWaitingForPlayerPerf)
-	{
-		I::ClientState->SendStringCmd("playerperf");
-		m_bWaitingForPlayerPerf = true;
-		m_dRequestTime = now;
-		m_pending = true;
-		m_request_command = I::ClientState->lastoutgoingcommand + I::ClientState->chokedcommands;
-	}
+	// Ask for only our own newest records so the reply fits in one TextMsg (the server splits
+	// replies at ~200 chars and prints newest first). The server runs this reliable string
+	// command before it reads the clc_Move in the same datagram, so the newest record it returns
+	// belongs to the last packet already sent: lastoutgoingcommand.
+	I::ClientState->SendStringCmd(std::format("playerperf {} {}", I::EngineClient->GetLocalPlayer(), SAMPLE_RECORDS).c_str());
+	m_bWaitingForPlayerPerf = true;
+	m_dRequestTime = m_request_time = now;
+	m_pending = true;
+	m_request_command = I::ClientState->lastoutgoingcommand;
 }
 
 void CNoSpreadHitscan::OnPacket(INetChannel* channel)
@@ -203,11 +202,12 @@ void CNoSpreadHitscan::UpdateAcks(INetChannel* channel)
 	if (ack <= m_last_ack)
 		return;
 
-	// Find the newest sent packet from global tracking
+	// Find the newest sent packet the server has acknowledged. Packets past the ack have not been
+	// processed yet, and pairing them with this tick would corrupt the offset samples.
 	const sent_packet_t* newest = nullptr;
 	for (const sent_packet_t& packet : g_nospread_sent_packets)
 	{
-		if (packet.m_sequence >= 0 && packet.m_movement && packet.m_command > m_ack_command && packet.m_time > 0.0)
+		if (packet.m_sequence >= 0 && packet.m_sequence <= ack && packet.m_movement && packet.m_command > m_ack_command && packet.m_time > 0.0)
 		{
 			if (!newest || packet.m_command > newest->m_command)
 				newest = &packet;

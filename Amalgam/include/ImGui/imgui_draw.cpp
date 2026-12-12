@@ -1731,7 +1731,21 @@ void ImDrawList::AddText(ImFont* font, float font_size, const ImVec2& pos, ImU32
         clip_rect.z = ImMin(clip_rect.z, cpu_fine_clip_rect->z);
         clip_rect.w = ImMin(clip_rect.w, cpu_fine_clip_rect->w);
     }
-    font->RenderText(this, font_size, pos, col, clip_rect, text_begin, text_end, wrap_width, (cpu_fine_clip_rect != NULL) ? ImDrawTextFlags_CpuFineClip : ImDrawTextFlags_None);
+
+    const ImDrawTextFlags text_flags = (cpu_fine_clip_rect != NULL) ? ImDrawTextFlags_CpuFineClip : ImDrawTextFlags_None;
+    const ImU32 outline_col = IM_COL32(0, 0, 0, 255);
+    const ImVec2 outline_offsets[8] =
+    {
+        ImVec2(-1.0f,  0.0f), ImVec2(1.0f,  0.0f),
+        ImVec2(0.0f, -1.0f), ImVec2(0.0f,  1.0f),
+        ImVec2(-1.0f, -1.0f), ImVec2(1.0f, -1.0f),
+        ImVec2(-1.0f,  1.0f), ImVec2(1.0f,  1.0f)
+    };
+
+    for (const ImVec2& off : outline_offsets)
+        font->RenderText(this, font_size, ImVec2(pos.x + off.x, pos.y + off.y), outline_col, clip_rect, text_begin, text_end, wrap_width, text_flags);
+
+    font->RenderText(this, font_size, pos, col, clip_rect, text_begin, text_end, wrap_width, text_flags);
 }
 
 void ImDrawList::AddText(const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end)

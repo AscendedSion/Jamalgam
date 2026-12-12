@@ -56,7 +56,7 @@ void SDK::Output(const char* sFunction, const char* sLog, Color_t tColor,
 		if (iTo & OUTPUT_PARTY)
 			I::TFPartyClient->SendPartyChat(sLog);
 		if (iTo & OUTPUT_DEV)
-			I::EngineClient->ClientCmd_Unrestricted(std::format("echo [jamal] {}", sLog).c_str());
+			I::EngineClient->ClientCmd_Unrestricted(std::format("echo jamal {}", sLog).c_str());
 		if (iMessageBox != -1)
 			MessageBox(nullptr, sLog, sFunction, iMessageBox);
 	}
@@ -75,7 +75,7 @@ void SDK::Output(const char* sFunction, const char* sLog, Color_t tColor,
 		if (iTo & OUTPUT_PARTY)
 			I::TFPartyClient->SendPartyChat(sFunction);
 		if (iTo & OUTPUT_DEV)
-			I::EngineClient->ClientCmd_Unrestricted(std::format("echo [jamal] {}", sFunction).c_str());
+			I::EngineClient->ClientCmd_Unrestricted(std::format("echo jamal {}", sFunction).c_str());
 		if (iMessageBox != -1)
 			MessageBox(nullptr, "", sFunction, iMessageBox);
 	}

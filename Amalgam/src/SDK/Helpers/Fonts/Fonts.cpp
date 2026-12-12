@@ -7,9 +7,9 @@ void CFonts::Reload(float flDPI, bool bOutline)
 {
 	int iFlags = !bOutline ? FONTFLAG_NONE : FONTFLAG_DROPSHADOW;
 
-	m_mFonts[FONT_ESP] = { "Small Fonts", int(12.f * flDPI), FONTFLAG_ANTIALIAS | FONTFLAG_DROPSHADOW, 600 };
+	m_mFonts[FONT_ESP] = { "Microsoft Sans Serif", int(13.f * flDPI), iFlags, 500 };
 	m_mFonts[FONT_ESP_SMALL] = { "Small Fonts", int(9.f * flDPI), iFlags, 0 };
-	m_mFonts[FONT_INDICATORS] = { "Microsoft Sans Serif", int(13.f * flDPI), iFlags, 0 };
+	m_mFonts[FONT_INDICATORS] = { "Microsoft Sans Serif", int(12.f * flDPI), iFlags, 0 };
 
 	for (auto& fFont : m_mFonts | std::views::values)
 	{

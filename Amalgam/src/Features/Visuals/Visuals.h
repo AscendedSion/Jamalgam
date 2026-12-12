@@ -55,8 +55,7 @@ public:
 
 	void CreateMove(CTFPlayer* pLocal, CTFWeaponBase* pWeapon);
 	void LocalAnimations(CTFPlayer* pLocal, CTFWeaponBase* pWeapon, CUserCmd* pCmd, bool bSendPacket);
-	void Watermark();
-	void DrawMovementAssistant();
+	void InfoDisplay();
 };
 
 ADD_FEATURE(CVisuals, Visuals);
